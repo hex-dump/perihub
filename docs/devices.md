@@ -129,6 +129,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   [#33](https://github.com/hex-dump/perihub/issues/33)). The PRO X 2 (wireless id `40a9`, behind a `c54d`
   receiver, [issue #207](https://github.com/hex-dump/perihub/issues/207)) was read on Windows with PeriHub 0.10.0:
   profile format 7 in 16 sectors of 255 bytes, DPI 100 to 44000, polling rates 125 to 8000 Hz, no `0x8070` lights.
+- **PRO X2 SUPERSTRIKE** (profile format 8, [issue #616](https://github.com/hex-dump/perihub/issues/616)) is recognized through its LIGHTSPEED receiver (`c54d`; wireless id `40bd`) and with its cable id reported in `0x0003` (`046d:c0a8`, not yet tested on a cable or on Linux), and only read. Its report showed `0x2202` DPI (100 to 44000, 957 values, both axes), `0x8061` polling rates (125 to 8000 Hz through the receiver), battery (`0x1004`), no `0x8070` lights, and 16 sectors of 255 bytes in **profile format 8**. Because the format 8 layout is not documented yet, PeriHub sends only reads, does not parse or save format 8 profiles, and reads profile 1 and factory profile 1 into the next test report transcript.
 - **G304 X LIGHTSPEED** (profile format 7, [issue #353](https://github.com/hex-dump/perihub/issues/353)) is recognized with a cable (`046d:c0a7`) and through its LIGHTSPEED receiver (`c547`; wireless id `40bc`), and only read like the PRO mice above: `0x2202` DPI (100 to 25600 in steps of 50 on both axes, no lift-off distance), `0x8061` polling rates (125 to 1000 Hz), the battery (`0x1004`), and five profiles of 6 buttons in 16 sectors of 255 bytes; no `0x8070` lights. Nothing is written (format 7 is read-only, and PeriHub never switches its onboard mode).
 - **G309 LIGHTSPEED** (profile format 6, [issue #338](https://github.com/hex-dump/perihub/issues/338)) is recognized through its LIGHTSPEED
   receiver (`c53a`; wireless id `40b1`) and read like the PRO mice above: `0x2202` DPI (100 to 25600, 383 values, one axis, no lift-off
@@ -245,6 +246,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | PRO 2 LIGHTSPEED | `046d:c09a` | whole mouse | depends on its memory format | `40a8` |
 | PRO X 2 DEX | `046d:c0a0` | whole mouse | depends on its memory format | `40b8` |
 | PRO X 2 | `046d:c09b` | whole mouse | depends on its memory format | `40a9` |
+| PRO X2 SUPERSTRIKE | `046d:c0a8` | whole mouse | depends on its memory format | `40bd` |
 | G304 X LIGHTSPEED | `046d:c0a7` | whole mouse | depends on its memory format | `40bc` |
 | G309 LIGHTSPEED | wireless only, Bluetooth `046d:b03c` | through a receiver, or its Bluetooth node (whole mouse) | depends on its memory format | `40b1` |
 | G305 | wireless only | through a receiver | depends on its memory format | `4074` |
@@ -267,6 +269,7 @@ the format a mouse reports in PeriHub's test report is what counts.
 | PRO 2 LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #33](https://github.com/hex-dump/perihub/issues/33)) |
 | PRO X 2 DEX | 7 | 255 bytes | PeriHub ([issue #32](https://github.com/hex-dump/perihub/issues/32)) |
 | PRO X 2 | 7 | 255 bytes | PeriHub ([issue #207](https://github.com/hex-dump/perihub/issues/207)) |
+| PRO X2 SUPERSTRIKE | 8 | 255 bytes | PeriHub ([issue #616](https://github.com/hex-dump/perihub/issues/616)) |
 | G304 X LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #353](https://github.com/hex-dump/perihub/issues/353)) |
 | G309 LIGHTSPEED | 6 | 255 bytes | PeriHub ([issue #338](https://github.com/hex-dump/perihub/issues/338)) |
 | G Pro X Superlight 2 (not recognized yet) | 6, then 7 after a firmware update | | libratbag ([issue #1572](https://github.com/libratbag/libratbag/issues/1572)) |
