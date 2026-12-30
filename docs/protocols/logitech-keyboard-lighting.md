@@ -302,15 +302,22 @@ in 6 colours), brightness, and saved startup and shutdown effects work, while re
 - **Host mode (PeriHub driving the lights):** saving a dim timeout worked, while turning the lights off after the
   configured timeout did not. In PeriHub, `Host::take` cached `sleep_s` once when host mode started, so saving new
   timers while host mode was already active left `sleep_after` as `None` (from `0xffff`). `LogitechTask::apply_light_memory`
-  now calls `Host::set_sleep_after` on saves and undos. Whether `0x8071` function 8 `01 03 00` turns the wired G515 TKL's
-  lights off once `sleep_after` is active still needs confirmation on real hardware.
-- **Device mode (the keyboard driving its own lights):** the tester reported that setting a time under *Dim after* turned
-  the lights off immediately with no dimming, while setting a time directly under *Then turn off after* dimmed the
-  keyboard first and then slowly faded the lights out. PeriHub writes `0x8071` function 7 per the specification
-  (bytes 3–4 `rgbNoActTimeoutToPSave`, bytes 5–6 `rgbNoActTimeoutToOff`, `0xffff` = never), matching Solaar, `logirgb`,
-  `logi-ghub-linux` and the issue #30 G HUB captures. Because this wired firmware (`BL2 32.00.0006, U1 67.01.0008`,
-  `nvCapabilities 0x0063` with `0x0020` ramp-down to off and without `0x0010` active dimming) has no G HUB USB capture
-  or test with both timers set to finite values yet, PeriHub does not swap or alter those bytes.
+  now calls `Host::set_sleep_after` on saves and undos. Re-tested with `test/logitech-8071-timers-575@876a4fd` (Windows
+  x86_64): saving `0.5` min and `0.5` min dimmed abruptly after ~30 s (`0x8071` function 1) and sent `0x8071` function 8
+  (`01 03 00`) 30 s later (`21:55:00` to `21:55:30`, `idle notices 2`), turning the lights off with a slow fade-out.
+  However, the timers did not survive unplug/replug, and the tester also reported both *Never* checkboxes coming back
+  after restarting PeriHub or toggling lighting control off/on. Note that Report 1 still prints the connect-time
+  `8071 7 (00): 00 00 00 ff ff ff ff` (and `receiverTest` did not print updated `live.light_memory` separately), and
+  toggling host mode in the UI neither kills the worker nor re-reads `0x8071` function 7 in PeriHub.
+- **Device mode (the keyboard driving its own lights):** in 0.20.0, setting only *Dim after* (`[T, 0xffff]`) turned the
+  lights off immediately with no dimming, while setting only *Then turn off after* (`[0xffff, T]`) dimmed the keyboard
+  first and then slowly faded the lights out. Re-tested with `test/logitech-8071-timers-575@876a4fd` with both timers set
+  to `0.5` min (`[30, 30]`): the lights turned off directly after ~30 s without dimming. That worked while PeriHub was
+  not running, and did not survive unplug/replug. PeriHub writes `0x8071` function 7 per the specification (bytes 3–4
+  `rgbNoActTimeoutToPSave`, bytes 5–6 `rgbNoActTimeoutToOff`, `0xffff` = never), matching Solaar, `logirgb`,
+  `logi-ghub-linux` and the issue #30 G HUB captures, and reads it back. Because `nvCapabilities` is `0x0063` (with
+  `0x0020` ramp-down to off and without `0x0010` active dimming) and no G HUB USB capture exists for `046d:c358`,
+  PeriHub does not swap or alter those bytes.
 
 ## Saving what a keyboard keeps (experimental)
 
@@ -334,8 +341,11 @@ No warranty box (asked once per model, with its own words) and with the 15-secon
 - Never written: the demo mode (0x0002), ramp-down to off (0x20) and active dimming (0x10) capabilities, effects with persistence
   other than RAM, the zone effects ("persistency not supported" here), function 9 (shutdown).
 
-**Unconfirmed, until a tester presses the button**: that the G515 keeps what function 3 and 7 write across a power cycle (the
+**Unconfirmed**: that the other G515 and G915 X models keep what functions 3 and 7 write across a power cycle (the
 specification says it does: "non-volatile capability"), and that function 7's flags stay `00 00` with a non-default value.
+On the wired G515 TKL (`046d:c358`, firmware `U1 67.01.0008`, issue #575), `0x8071` function 7 passed immediate
+read-back and took effect while PeriHub was closed, yet did **not** survive unplug/replug (reverting to `0xffff / 0xffff`);
+function 3 (startup/shutdown) was observed with changed state across separate reports (`on` -> `off` -> `on`).
 
 ## 0x8101, 0x4523, 0x8051, 0x1b05, 0x1b10: only function 0
 

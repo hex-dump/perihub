@@ -337,8 +337,11 @@ offered, and the connection refuses anything but reads. The test report has ever
   name, firmware and brightness, and its `0x8040`, `0x8071` and `0x8081` replies (1 zone, 6 effects, 95 keys, no G keys)
   match the G515 LS TKL behind its receiver (#253). PeriHub drives its lights in host mode and offers saving the
   startup/shutdown effects and light timers behind the **No warranty** box. With PeriHub 0.20.0 on Windows 10 (#575),
-  effects, per-key colours, brightness and saved startup/shutdown effects worked; turning the lights off after the dim
-  timeout in host mode and the keyboard's own timer behavior remain open until re-tested. In the
+  effects, per-key colours, brightness and saved startup/shutdown effects worked. With the host-mode timer fix
+  (`test/logitech-8071-timers-575@876a4fd`), saving `0.5` min and `0.5` min dimmed after ~30 s and turned off with a
+  fade-out via `0x8071` function 8 30 s later; however, the `0x8071` function 7 timers did not survive unplug/replug
+  even in device mode with PeriHub closed, and setting both timers to `0.5` min in device mode turned the lights off
+  directly after ~30 s without dimming. In the
   Windows collection list, interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`), with no typing (no Linux
   descriptor report yet). See [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md) and
   [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md).
