@@ -3229,7 +3229,7 @@ mod tests {
     #[test]
     fn a_mouse_that_failed_to_open_is_kept_for_its_test_report() {
         let model = models::find(0xC094).unwrap();
-        let message = "G Pro X Superlight: the mouse rejected the command: Logitech internal error (0x05), \
+        let message = "G Pro X Superlight: the device rejected the command: Logitech internal error (0x05), \
                        while reading the profile list (HID++ 0x8100 function 5)";
         for behind in [false, true] {
             let manager = Manager::with_slots_for_test(Slots::default());
@@ -3243,7 +3243,7 @@ mod tests {
             let [mouse] = &status.mouse_unopened[..] else { panic!("{:?}", status.mouse_unopened) };
             assert_eq!((mouse.product_id, mouse.model.as_str()), (0xC094, "G Pro X Superlight"));
             assert_eq!(mouse.link.as_ref().map(|l| (l.receiver_id, l.slot)), behind.then_some((0xC547, 1)));
-            assert_eq!(mouse.error, "the mouse rejected the command: Logitech internal error (0x05)");
+            assert_eq!(mouse.error, "the device rejected the command: Logitech internal error (0x05)");
             assert_eq!(mouse.step, "reading the profile list");
             assert_eq!(mouse.request.as_deref(), Some("0x8100 function 5"));
             let transcript = crate::replay::Transcript::from_json(&mouse.transcript).unwrap();

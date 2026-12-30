@@ -4038,7 +4038,7 @@ mod tests {
             ((feature::DEVICE_INFO, 0), format!("device information (HID++ 0x0003 function 0): {CODE}")),
             ((feature::DEVICE_INFO, 1), format!("firmware (HID++ 0x0003 function 1): {CODE}")),
             ((feature::COLOR_LED_EFFECTS, 0), format!("lighting zones (HID++ 0x8070 function 0): {CODE}")),
-            ((feature::FEATURE_SET, 0), format!("list of features: the mouse rejected the command: {CODE}")),
+            ((feature::FEATURE_SET, 0), format!("list of features: the device rejected the command: {CODE}")),
         ];
         for (request, missing) in cases {
             let mut sim = g502_x();
@@ -4089,7 +4089,7 @@ mod tests {
                 };
                 let failure = MouseTask::open(dev.unwrap(), model_of(G502_X_WIRELESS), true).err().unwrap();
                 assert!(matches!(failure.error, Error::Hidpp(HidppErrorCode(0x05))), "the error stays as it came");
-                let text = format!("the mouse rejected the command: Logitech internal error (0x05), while {step}");
+                let text = format!("the device rejected the command: Logitech internal error (0x05), while {step}");
                 assert_eq!(failure.to_string(), text);
 
                 assert_only_reads(&written, SIM_FEATURES);

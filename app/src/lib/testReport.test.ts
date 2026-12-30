@@ -261,7 +261,7 @@ describe("a mouse with the extended DPI and polling rate features", () => {
 describe("a mouse that could not be opened (issue #379)", () => {
   const failed: UnopenedMouse = {
     product_id: 0xc094, model: "G Pro X Superlight", bluetooth: null, link: null,
-    error: "the mouse rejected the command: Logitech internal error (0x05)", step: "reading the profile list",
+    error: "the device rejected the command: Logitech internal error (0x05)", step: "reading the profile list",
     request: "0x8100 function 5", transcript: '{\n  "format": "perihub-transcript"\n}\n', message: "",
   };
 
@@ -273,7 +273,7 @@ describe("a mouse that could not be opened (issue #379)", () => {
       "Mouse: G Pro X Superlight (not opened)",
       "USB ID: 046d:c094",
       "Connection: USB cable",
-      "Not opened: the mouse rejected the command: Logitech internal error (0x05)",
+      "Not opened: the device rejected the command: Logitech internal error (0x05)",
       "Stopped while: reading the profile list",
       "Request: HID++ 0x8100 function 5",
       "Why: not known",

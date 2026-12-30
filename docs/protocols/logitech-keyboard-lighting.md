@@ -312,6 +312,32 @@ in 6 colours), brightness, and saved startup and shutdown effects work, while re
   `nvCapabilities 0x0063` with `0x0020` ramp-down to off and without `0x0010` active dimming) has no G HUB USB capture
   or test with both timers set to finite values yet, PeriHub does not swap or alter those bytes.
 
+## What a PRO X RAPID answered on its cable (issue #146, 2026-12-29, Windows)
+
+The PRO X RAPID (`046d:c35b`, firmware `BL2 41.02.0015, U1 70.04.0020`, HID++ `4.2` at index `ff`, tested read-only
+with PeriHub `0.15.0` test build `codex/logitech-diagnostics@5baac1e` on Windows; 0 writes sent, 0 refused) reports
+`8071 v4`, `8081 v0`, `8040 v0`, `8101 v0`, `4523 v1`, `4540 v1`, `1b05 v1`, `1b08 v0`, `1b10 v0` and `8051 v0`. It
+does **not** advertise `0x8060`/`0x8061` (no polling rates reported over HID++), G-key features (`0x8010`/`0x8020`/`0x8030`),
+or onboard profiles (`0x8100`). Note that the test ran through two USB hubs with the `lghub_updater` service still
+running, and the owner confirmed the model name while marking firmware and brightness comparisons as unsure.
+
+| Call | Reply (trailing zeros left out) | Reading |
+|---|---|---|
+| 8040 0 | `00 64 05 03` | maximum 100, 5 levels, no separate on/off |
+| 8071 0 `ff ff 00` | `ff 00 01 00 22 00 06 04` | 1 zone; `nvCapabilities 0x0022` (no `0x0001` startup effect, no `0x0040` shutdown effect); `extCapabilities 0x0006`; 4 multi-zone effects |
+| 8071 0 `00 ff 00` | `00 00 00 01 06` | zone 0: location 1 (keys), 6 effects |
+| 8071 0 `00 01..05 00` | ids `0x01`, `0x0a`, `0x15`, `0x16`, `0x17` (plus `0x00` off) | fixed colour, breathing, cycle, wave, ripple |
+| 8071 3 `00 00 01`, `00 00 40` | `invalid argument (0x02)` | consistent with `nvCapabilities 0x0022` (neither startup nor shutdown effect supported) |
+| 8071 7 `00` | `00` | 1-byte reply (not the 7-byte light timers reply) |
+| 8081 0 pages 0–2 | page 0 `00 00 ff ff ff ff ff ff ff ff ff ff 00 00 fe ff`; page 1 `00 01 00 00 00 00 40 0f`; page 2 `00 02 00 00 00 40` | 100 keys: `1-79,97-111,150,152-155,254` |
+| 4540 0 | `02` | observed with Windows system layout `04090409` (US ANSI); physical layout not yet explicitly confirmed by the owner |
+| 8101 0, 8101 6 `00` | `01 02 00 80 05 80 7f 7f 07 14 ff ff ff 20 03 07`; `01 00 01` | profile management info and mode |
+| 1b10 0, 1b05 0, 8051 0 | `80`; `01 00 05 80 05 80 7f 01`; `03 ff 03` | control list size, full key customization info, modifiers |
+
+The PRO X RAPID stays strictly read-only (`drive: false` in `crates/perihub-core/src/hidpp/direct.rs`) because its
+`0x8071 v4` replies differ from the G515 TKL (`nvCapabilities 0x0022` and 1-byte `8071 7 (00)`). Actuation points,
+rapid trigger and key priority still have no public documentation or G HUB capture.
+
 ## Saving what a keyboard keeps (experimental)
 
 `crates/perihub-core/src/hidpp/light_memory.rs`, written from the specification's functions 3 and 7 (see Sources). It is
