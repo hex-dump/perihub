@@ -15,7 +15,8 @@ Sources studied (read only, for the protocol facts):
   receiver polling rate limits, and that the SABRE V2 PRO family uses a separate non-Bragi protocol.
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the name and USB id of the white
   K70 PRO MINI WIRELESS, from its device list (issue 37), and which lighting resource its Corsair V2
-  controller opens and the order of the colours it sends (issues 449 and 450); and the ids of the K60 RGB PRO TKL
+  controller opens and the order of the colours it sends (issues 449 and 450); the status code labels of its Corsair V2
+  controller (`0x01` invalid value, `0x03` failed, `0x05` unsupported; issue 618); and the ids of the K60 RGB PRO TKL
   (black and white, `CorsairPeripheralV2Devices.h`, master of 2026-12), with which other keyboard's lighting zone it
   lists them. Nothing else was read for this page. Two more ids of that list are left out on purpose: `1b4b`, which
   OpenRGB lists as a DARK CORE RGB SE of this protocol while ckb-next and OpenLinkHub drive it with Corsair's older
@@ -59,7 +60,7 @@ Reply:
 | Byte | Meaning |
 |---|---|
 | 1 | the command again: a reply to another command is not ours |
-| 2 | status: `0x00` success, `0x05` not supported; `0x03` when opening a handle that is already open (ckb-next); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450, and on the K70 PRO TKL, issue 508). Both also answer `0x06` to closing a handle that is not open (same issues) |
+| 2 | status: `0x00` success, `0x05` not supported; `0x01` labelled invalid value and `0x03` labelled failed by OpenRGB; `0x03` when opening a handle that is already open (ckb-next) or writing without an open handle (ckb-next); `0x03` with `0x01` in byte 3 also answered `GET` of firmware (`0x13`), polling rate (`0x01`) and physical layout (`0x41`) on a K70 RGB TKL reporting mode `7` (issue 618); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450, and on the K70 PRO TKL, issue 508). Both also answer `0x06` to closing a handle that is not open (same issues) |
 | 3… | value |
 
 ## Commands
@@ -82,7 +83,7 @@ Other commands exist (reading data, probing a handle). PeriHub does not use them
 |---|---|---|
 | `0x01` | polling rate | 1 = 125 Hz, 2 = 250 Hz, 3 = 500 Hz, 4 = 1000 Hz, 5 = 2000 Hz, 6 = 4000 Hz, 7 = 8000 Hz **(both)**; PeriHub only writes this property on wired Bragi mice (never on keyboards or wireless receivers) |
 | `0x02` | brightness | 0–1000 (ckb-next) |
-| `0x03` | mode | 1 = hardware (the device follows its own settings), 2 = software (the host drives it) **(both)** |
+| `0x03` | mode | 1 = hardware (the device follows its own settings), 2 = software (the host drives it) **(both)**; neither ckb-next (`e22eaf2`), OpenLinkHub (`4bf0a06`), nor OpenRGB defines any other value. A real K70 RGB TKL (`1b73`, issue 618) answered `7` (`0x07`) with status `0x00` while refusing `0x13`, `0x01` and `0x41` with status `0x03` (`0x01` in byte 3); what mode `7` means is not known |
 | `0x0f` | battery level | 0–1000, tenths of a percent: both divide it by 10 **(both)** |
 | `0x10` | battery status | read by both; what its values mean is not known, PeriHub does not read it |
 | `0x11` | USB vendor id | read only (ckb-next) |
@@ -338,6 +339,17 @@ the keyboard back without any key or click.
 | MAKR 75 | `2b04` | 512 | 137 | OpenLinkHub |
 
 Older Corsair keyboards (K95 RGB PLATINUM, K65 RGB, K68 and others) speak an older protocol, not this one, and are not recognized, except the K55 RGB and the K70 RGB MK.2 ([corsair-legacy.md](corsair-legacy.md)).
+
+Confirmed read-only observations on keyboards:
+
+- **K70 RGB TKL (`1b73`)** (issue 618, PeriHub 0.20.0 on Windows, USB cable, 1024-byte packets): `GET` mode
+  (`0x03`) succeeded with value `7` (`0x07`), while `GET` firmware (`0x13`), polling rate (`0x01`) and physical
+  layout (`0x41`) each answered status `0x03` with `0x01` in byte 3. Neither ckb-next (`e22eaf2`), OpenLinkHub
+  (`4bf0a06`), nor OpenRGB defines mode `7`. Unlike the K70 MAX (`1bc0`, mode `1`, issues 449 and 450) and the
+  K70 PRO TKL (`2b14`, mode `1`, issue 508), this unit did not answer those property reads without switching mode;
+  note that both ckb-next and OpenLinkHub switch to software mode (`0x03` = 2) before reading properties/firmware,
+  and the K70 RGB TKL also has a physical Tournament Switch on the back (whether either explains mode `7` is not
+  confirmed). Experimental lighting was not tried.
 
 ### Keyboards on resource `0x22`
 

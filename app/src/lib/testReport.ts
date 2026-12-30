@@ -42,13 +42,45 @@ export function swLedText(l: SwLed): string {
   return `light ${l.index}, type ${l.kind} (${swLedKind(l.kind, english)}), ${leds}, can show ${swLedModes(l.modes, english)}, shows ${swLedMode(l.mode, english)}`;
 }
 
+type PowerEffectReading = { enabled: boolean; colors: [string, string] };
+
+function powerEffectText(name: string, p: PowerEffectReading | null | undefined): string {
+  return p ? `${name} ${p.enabled ? "on" : "off"} (${p.colors.join(" ")})` : `${name} not read`;
+}
+
+function samePowerEffect(a: PowerEffectReading | null | undefined, b: PowerEffectReading | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.enabled === b.enabled && a.colors[0] === b.colors[0] && a.colors[1] === b.colors[1];
+}
+
+/** What the keyboard keeps in lighting memory right now when it differs from the connect-time reading (or is still
+ * waiting to be kept), leaving the connect-time Lighting replies unchanged. */
+function lightMemoryNowLine(
+  initial: HidppLighting["effects"],
+  memory: NonNullable<LogitechLive["light_memory"]>,
+): string | null {
+  const cur = memory.current;
+  const unchanged =
+    (cur.startup === undefined || samePowerEffect(initial?.startup, cur.startup))
+    && (cur.shutdown === undefined || samePowerEffect(initial?.shutdown, cur.shutdown))
+    && (cur.idle_s === undefined || (initial?.idle_s ?? null) === cur.idle_s)
+    && (cur.sleep_s === undefined || (initial?.sleep_s ?? null) === cur.sleep_s);
+  if (unchanged && !memory.pending_undo) return null;
+  const parts: string[] = [];
+  if (cur.startup != null) parts.push(powerEffectText("startup", cur.startup));
+  if (cur.shutdown != null) parts.push(powerEffectText("shutdown", cur.shutdown));
+  if (cur.idle_s != null && cur.sleep_s != null) parts.push(`dim after ${cur.idle_s} s, off ${cur.sleep_s} s later`);
+  else if (cur.idle_s != null) parts.push(`dim after ${cur.idle_s} s`);
+  else if (cur.sleep_s != null) parts.push(`off ${cur.sleep_s} s later`);
+  if (!parts.length) return null;
+  return `Light memory now: ${parts.join(", ")}${memory.pending_undo ? " (not kept yet)" : ""}`;
+}
+
 /** What a device's lighting features told, in a few lines, with every reply as it came: the
  * replies tell the meaning of the bytes that is not documented yet (issue #30). */
 function lightingLines(lighting: HidppLighting, kind: number | null): string[] {
   const b = lighting.brightness;
   const e = lighting.effects;
-  const power = (name: string, p: NonNullable<HidppLighting["effects"]>["startup"]) =>
-    p ? `${name} ${p.enabled ? "on" : "off"} (${p.colors.join(" ")})` : `${name} not read`;
   // Names only: the ids, settings and periods are in the replies below.
   const zones = e?.zones.map(
     (z) => `${zoneName(z.location, kind, english)} (location ${z.location}): ${z.effects.map((f) => effectName(f.id, english)).join(", ") || "no effects"}`,
@@ -56,7 +88,7 @@ function lightingLines(lighting: HidppLighting, kind: number | null): string[] {
   return [
     `Brightness: ${b ? `${b.min}-${b.max}, ${b.steps} levels${b.on_off ? ", can be turned off" : ""}` : "no 0x8040"}`,
     `Lighting zones: ${zones?.join("; ") || "no 0x8071"}`,
-    `Startup and shutdown: ${e ? `${power("startup", e.startup)}, ${power("shutdown", e.shutdown)}` : "no 0x8071"}`,
+    `Startup and shutdown: ${e ? `${powerEffectText("startup", e.startup)}, ${powerEffectText("shutdown", e.shutdown)}` : "no 0x8071"}`,
     `Lights dim after: ${e?.idle_s != null ? `${e.idle_s} s, off ${e.sleep_s} s later` : "not read"}`,
     `Per-key lighting: ${lighting.keys.length ? `${lighting.keys.length} keys (${ranges(lighting.keys)})` : "none"}`,
     `Layout (0x4540): ${lighting.layout ?? "not read"}`,
@@ -478,6 +510,10 @@ export function receiverTest(
           `Lighting now: brightness ${l.brightness ?? "not read"}${l.on === null ? "" : l.on ? ", on" : ", off"}, driven by ${control}`,
         );
       }
+      const lightMemoryNow = live.light_memory
+        ? lightMemoryNowLine(device.lighting?.effects ?? null, live.light_memory)
+        : null;
+      if (lightMemoryNow) lines.push(lightMemoryNow);
       if (live.host) {
         lines.push(`Lights driven by PeriHub: ${live.host.power}`, `PeriHub shows: ${lookText(live.host.look)}`);
       } else {
