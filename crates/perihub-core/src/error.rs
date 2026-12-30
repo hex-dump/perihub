@@ -4,7 +4,7 @@ use thiserror::Error;
 pub enum Error {
     #[error("HID error: {0}")]
     Hid(#[from] hidapi::HidError),
-    #[error("the mouse rejected the command: {0}")]
+    #[error("the device rejected the command: {0}")]
     Hidpp(HidppErrorCode),
     #[error("the device did not respond in time")]
     Timeout,

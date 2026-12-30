@@ -16,7 +16,7 @@ describe("errorText", () => {
     expect(errorText("the device is still finishing an earlier request that did not respond in time")).toContain("still finishing");
     expect(errorText("the mouse is turned off or asleep")).toContain("Wake it");
     expect(errorText("device not connected")).toContain("not connected any more");
-    expect(errorText("the mouse rejected the command: device busy (0x08)")).toContain("busy");
+    expect(errorText("the device rejected the command: device busy (0x08)")).toContain("busy");
     expect(errorText("HID error: Device or resource busy")).toContain("Another program");
   });
 
