@@ -384,6 +384,20 @@ describe("App profiles", () => {
     expect(lastSaved()).toMatchObject({ pinned: null, rules: [] });
   });
 
+  it("says that the desktop's profile stays on, and lets it go", async () => {
+    api.installedApps.mockResolvedValue([]);
+    api.mouseState.mockResolvedValue({ active_profile: 1, profiles: [{ number: 1, enabled: true }, { number: 2, enabled: true }] });
+    api.profiles.mockResolvedValue(windows({ profiles: { enabled: true, rules: [own("A.exe", 2)], other_mouse_profile: 1, pinned_slot: 1 } }));
+    render(AppProfiles, { status: { ...status, mouse } });
+    await flush();
+    expect(button(/^Desktop Stays on/)).toBeTruthy();
+    await open(/^A\.exe/);
+    expect(screen.getByText("The mouse stays on the profile of Desktop.")).toBeTruthy();
+    await open("Let go");
+    await new Promise((r) => setTimeout(r, 450));
+    expect(lastSaved()).toMatchObject({ pinned: null, pinned_slot: null, other_mouse_profile: 1 });
+  });
+
   it("says when the profile was used and turns on what keeps it from working", async () => {
     api.mouseState.mockResolvedValue({ active_profile: 1, profiles: [{ number: 1, enabled: true }, { number: 2, enabled: false }] });
     api.setProfileEnabled.mockResolvedValue({ active_profile: 1, profiles: [{ number: 1, enabled: true }, { number: 2, enabled: true }] });

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type IconName = "keyboard" | "mouse" | "profiles" | "settings" | "report" | "heart" | "chat" | "discord" | "issue" | "star" | "coffee" | "plus" | "restore" | "off" | "copy" | "paste" | "swap" | "share" | "undo" | "right" | "close" | "back" | "down" | "gear" | "edit" | "dpi" | "light" | "palette" | "power" | "lock" | "pulse" | "info" | "search" | "memory";
+  export type IconName = "keyboard" | "mouse" | "profiles" | "settings" | "report" | "heart" | "chat" | "discord" | "issue" | "star" | "coffee" | "plus" | "restore" | "off" | "copy" | "paste" | "swap" | "share" | "undo" | "right" | "close" | "back" | "down" | "gear" | "edit" | "dpi" | "light" | "palette" | "power" | "lock" | "unlock" | "pulse" | "info" | "search" | "memory";
 </script>
 
 <script lang="ts">
@@ -79,6 +79,9 @@
   {:else if name === "lock"}
     <rect x="5" y="10.500" width="14" height="10" rx="2.500" />
     <path d="M8 10.500V8a4 4 0 0 1 8 0v2.500" />
+  {:else if name === "unlock"}
+    <rect x="5" y="10.500" width="14" height="10" rx="2.500" />
+    <path d="M8 10.500V7a4 4 0 0 1 7.700-1.500" />
   {:else if name === "pulse"}
     <path d="M3 12h4l2.500-7 5 14 2.500-7h4" />
   {:else if name === "info"}
