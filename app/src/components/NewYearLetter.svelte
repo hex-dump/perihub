@@ -28,8 +28,8 @@
       {/each}
     </svg>
     <h1 id="year-title">{t("shell.newYear.title")}</h1>
-    <p>{t("shell.newYear.thanks", { author: "@poncho-ajmv" })}</p>
-    <p>{t("shell.newYear.personal")}</p>
+    <p>{t("shell.newYear.thanks")}</p>
+    <p>{t("shell.newYear.personal", { author: "@poncho-ajmv" })}</p>
     <p>{t("shell.newYear.ask")}</p>
     <p class="promise">{t("shell.newYear.free")}</p>
     <div class="signature"><span>{t("shell.newYear.role")}</span><b>hex-dump</b></div>
