@@ -797,5 +797,39 @@ class DryRunPatch(unittest.TestCase):
             self.assertEqual(len(self.worktree_paths(repo)), 1)
 
 
+class RunStdoutIsolation(unittest.TestCase):
+    """Subprocess stdout must never leak into auto_add.py's JSON stdout."""
+
+    def test_run_sends_uncaptured_subprocess_stdout_to_stderr(self):
+        script = "import sys; print('noisy stdout line'); print('stderr line', file=sys.stderr)"
+        with tempfile.TemporaryDirectory() as d:
+            cwd = Path(d)
+            # Real fd-backed stdout/stderr, matching `python3 -I tools/auto_add.py ... > result.json`.
+            code = (
+                "import sys; from pathlib import Path; "
+                f"sys.path.insert(0, {str(auto_add.ROOT / 'tools')!r}); "
+                "import auto_add; "
+                f"auto_add.run([sys.executable, '-c', {script!r}], Path({str(cwd)!r}))"
+            )
+            done = subprocess.run(
+                [sys.executable, "-I", "-c", code],
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout, "")
+            self.assertIn("noisy stdout line", done.stderr)
+            self.assertIn("stderr line", done.stderr)
+
+            # In-memory StringIO stderr (no fileno), as used by unittest redirect_stderr.
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                auto_add.run([sys.executable, "-c", script], cwd)
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn("noisy stdout line", err.getvalue())
+            self.assertIn("stderr line", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
