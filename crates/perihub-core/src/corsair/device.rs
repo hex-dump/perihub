@@ -1447,6 +1447,31 @@ mod tests {
     }
 
     #[test]
+    fn the_k65_plus_wireless_2b11_is_lit_through_the_interleaved_resource() {
+        let keyboard = FakeInterleaved::new(64);
+        let mut task = keyboard.open_as(models::find(0x2B11).unwrap());
+        assert_eq!(task.set_lighting(Rgb { r: 1, g: 2, b: 3 }).unwrap().lighting, Some(Rgb { r: 1, g: 2, b: 3 }));
+        assert!(task.confirm_by.is_some(), "given back unless the user confirms");
+        let sent = keyboard.fake.sent.lock().unwrap().clone();
+        // Software mode, open 0x22, and 2 + 3 x 123 = 371 bytes across 7 packets of 64 bytes (57 + 6 x 61).
+        assert_eq!(sent.len(), 9);
+        assert_eq!(&sent[0][..6], &[0x08, 0x01, 0x03, 0x00, 0x02, 0x00]);
+        assert_eq!(&sent[1][..5], &[0x08, 0x0D, 0x00, 0x22, 0x00]);
+        assert_eq!(&sent[2][..7], &[0x08, 0x06, 0x00, 0x73, 0x01, 0x00, 0x00]);
+        assert!(sent[3..].iter().all(|p| p[..3] == [0x08, 0x07, 0x00]));
+        let mut data = sent[2][7..].to_vec();
+        data.extend(sent[3..].iter().flat_map(|p| p[3..].to_vec()));
+        assert_eq!(data[..2], [0x12, 0x00]);
+        assert!(data[2..371].chunks(3).all(|led| led == [1, 2, 3]));
+        assert!(data[371..].iter().all(|&b| b == 0));
+        task.turn_off_lighting().unwrap();
+        let sent = keyboard.fake.sent.lock().unwrap().clone();
+        assert_eq!(&sent[9][..4], &[0x08, 0x05, 0x01, 0x00]);
+        assert_eq!(&sent[10][..5], &[0x08, 0x01, 0x03, 0x00, 0x01]);
+        assert_eq!(sent.len(), 11);
+    }
+
+    #[test]
     fn a_refused_lighting_resource_gives_the_keyboard_back_without_trying_another() {
         let keyboard = FakeInterleaved::new(128);
         // The K70 MAX as PeriHub 0.17.0 knew it, on resource 0x01: what issues #449 and #450 saw.

@@ -16,9 +16,12 @@ Sources studied (read only, for the protocol facts):
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) (GPL-2.0-or-later): the name and USB id of the white
   K70 PRO MINI WIRELESS, from its device list (issue 37), and which lighting resource its Corsair V2
   controller opens and the order of the colours it sends (issues 449 and 450); the status code labels of its Corsair V2
-  controller (`0x01` invalid value, `0x03` failed, `0x05` unsupported; issue 618); and the ids of the K60 RGB PRO TKL
+  controller (`0x01` invalid value, `0x03` failed, `0x05` unsupported; issue 618); the ids of the K60 RGB PRO TKL
   (black and white, `CorsairPeripheralV2Devices.h`, master of 2026-12), with which other keyboard's lighting zone it
-  lists them. Nothing else was read for this page. Two more ids of that list are left out on purpose: `1b4b`, which
+  lists them; and open merge request 3216 (2026-02-28, commit `f7021c65`, `CorsairBragiController`), for the facts that
+  wired K65 PLUS WIRELESS keyboards (`2b10`, `2b11`, `2b12`, `2b23`, `2b26`, `2b37`) open resource `0x22` on handle 0,
+  send `0x12` (session start / keep-alive) and software mode (`0x03` = 2), and write interleaved RGB data starting with
+  `12 00` (with 2 trailing zero bytes in a 373-byte payload and LED index 1 zeroed). Nothing else was read for this page. Two more ids of that list are left out on purpose: `1b4b`, which
   OpenRGB lists as a DARK CORE RGB SE of this protocol while ckb-next and OpenLinkHub drive it with Corsair's older
   one, and `1bba`, which OpenRGB calls a KATAR PRO V2 while the Linux hardware database and a ckb-next request report
   a KATAR ELITE WIRELESS with it.
@@ -350,6 +353,12 @@ Confirmed read-only observations on keyboards:
   note that both ckb-next and OpenLinkHub switch to software mode (`0x03` = 2) before reading properties/firmware,
   and the K70 RGB TKL also has a physical Tournament Switch on the back (whether either explains mode `7` is not
   confirmed). Experimental lighting was not tried.
+- **K65 PLUS WIRELESS (`2b11`)** (issue 626, PeriHub 0.20.0 on Linux, USB cable, 64-byte packets): firmware `5.26.154`,
+  mode `1`, polling rate `1000 Hz` (`0x01` = 4), German ISO layout (`0x41` = 2), 123 LEDs, no read errors. The tester
+  confirmed the model name and polling rate (not sure about the firmware). On resource `0x01` (planar), the session
+  lighting save test sent `set mode`, `open lighting`, 7 lighting writes (369 bytes in 64-byte packets), `close lighting`
+  and `set mode`, all answered with status `0x00`, yet the tester saw no colour change (`write_roundtrip: failed`,
+  `restored: passed`).
 
 ### Keyboards on resource `0x22`
 
@@ -408,13 +417,34 @@ comment (issue 508, 2026-12-26), the tester confirmed that normal typing continu
 active and that the lighting stayed on for more than a minute after confirmation. It remains experimental because the
 volume knob and the two buttons beside it stop responding in software mode (`0x03` = 2).
 
-PeriHub writes resource `0x22` on: `1bc0`, `2b14`.
+**K65 PLUS WIRELESS (`2b11`).** In issue 626 (firmware 5.26.154, German ISO, USB cable, 64-byte packets), opening
+resource `0x01` and sending 7 planar packets (369 RGB bytes) returned status `0x00` on every command, yet the keyboard
+showed no colour change, matching what OpenRGB notes for the K100 RGB (accepting `0x01` while only showing `0x22`).
+Two independent sources agree that wired K65 PLUS WIRELESS keyboards take resource `0x22`:
+
+- **OpenLinkHub** (commit `4bf0a06`, mapping `2b10`, `2b11` and `2b23` to `k65plusWU`): interface 1, 64-byte packets,
+  software mode (`0x03` = 2), handle 0 opened on resource `0x22`, keep-alive (`0x12`), and interleaved data starting
+  with `12 00`. Its `k65plus` layouts (`k65plus.json`, `k65plus-iso.json`, `k65plus-uk.json`) place LEDs at byte offsets
+  0 to 366 (123 LEDs, indices 0 to 122). It allocates a 371-byte RGB buffer, zeroes offsets 3 to 5 (LED index 1, listed
+  on the spacebar entry alongside 0 and 132), sets the length field to `373` (2 header bytes plus 371, i.e., 2 trailing
+  zero bytes, just as it adds 2 on `k70core` and `k65pm`), and also sets brightness (`0x02`) to `1000` by default.
+- **OpenRGB merge request 3216** (open, 2026-02-28, commit `f7021c65`): for wired PIDs `2b10`, `2b11`, `2b12`, `2b23`,
+  `2b26` and `2b37`, interface 1, 64-byte packets, `0x12` (session start) before software mode (`0x03` = 2), handle 0
+  opened on resource `0x22`, and a 373-byte payload (`12 00` plus 371 bytes, with LED index 1 zeroed).
+
+PeriHub opens `0x22` on handle 0 and writes `2 + 3 × 123 = 371` bytes (7 packets of 64 bytes: 57 bytes in packet 0 and
+61 in each continuation; the remaining bytes of the last packet are already zero). It does not yet send the 373-byte
+length, zero LED index 1, send `0x12` before `0x03` = 2, or write brightness `0x02`; those differences are left out
+until the tester in issue 626 tries `0x22`. Only `2b11` is switched here; `2b10` and `2b23` stay on `0x01` until `2b11`
+is confirmed on real hardware.
+
+PeriHub writes resource `0x22` on: `2b11`, `1bc0`, `2b14`.
 
 PeriHub only reads: `1bc7`, `1bed`. The K60 RGB PRO TKL was added from other projects' lists (issue 451) while no
 keyboard of this protocol is confirmed by a tester: its lighting stays closed until one is.
 
 The other keyboards that OpenLinkHub puts on `0x22` probably refuse `0x01` in the same way: K55 CORE
-RGB, K55 CORE TKL RGB, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
+RGB, K55 CORE TKL RGB, K65 PLUS WIRELESS (`2b10`, `2b23`), K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
 K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 RGB TKL, K70 RGB TKL CS,
 K100 RGB (OpenRGB: it accepts both resources, and shows only what is written to `0x22`), K100 AIR
 WIRELESS and MAKR 75. PeriHub still opens `0x01` on them, and gives the keyboard back when it is

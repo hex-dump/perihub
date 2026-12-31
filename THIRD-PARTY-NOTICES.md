@@ -693,7 +693,9 @@ was copied.
   protocol, the interface and usage page of each ASUS mouse's configuration collection, and for the
   Glorious mice the usage page of theirs, how their reports are split over collections on Windows, and
   that a reading right after a write is incomplete, and the interface and usage page of the Logitech
-  G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS and of the black and white K60 RGB PRO TKL (see
+  G600's, and the name and USB id of a white Corsair K70 PRO MINI WIRELESS and of the black and white K60 RGB PRO TKL,
+  and open merge request 3216 (`f7021c65`) for the wired Corsair K65 PLUS WIRELESS lighting resource (`0x22`),
+  interleaved format and packet facts (see
   `docs/protocols/corsair-bragi.md`), and
   the values of the Corsair keyboards' physical layout property and how it reads a Logitech keyboard's layout code (see
   `docs/protocols/keyboard-layouts.md`), and the Logitech G213's USB id, the collection that takes its lighting commands,
@@ -829,7 +831,7 @@ was copied.
   from [nk68_ctl](https://github.com/ehfz/nk68_ctl) (MIT). The commits are in `docs/protocols/sinowealth-keyboards.md`.
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0-only) and
   [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): Corsair's Bragi protocol, including
-  lighting resources and data formats (such as the K70 MAX's `0x22`), mouse DPI properties (`0x20`, `0x21`/`0x22`)
+  lighting resources and data formats (such as the K70 MAX's and K65 PLUS WIRELESS's `0x22`), mouse DPI properties (`0x20`, `0x21`/`0x22`)
   and ranges, polling rate codes (`0x01`, values `1`–`7`), USB reconnect and wireless receiver constraints, and
   which models use a non-Bragi protocol (see `docs/protocols/corsair-bragi.md`); from ckb-next also the
   keyboards' physical layout property (see `docs/protocols/keyboard-layouts.md`), and, with its
