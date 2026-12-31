@@ -592,6 +592,15 @@ describe("Navigation", () => {
   const heading = () => [...document.querySelectorAll("h1")].map((h) => h.textContent);
   const click = (name: RegExp) => (screen.getByRole("button", { name }) as HTMLButtonElement).click();
 
+  it("shows the Logitech brand once when a keyboard already reports it", async () => {
+    const keyboard = { ...kda, name: "Logitech G610" };
+    calls.status = vi.fn(async () => ({ ...empty(), receivers: [{ ...cable, unsupported: [keyboard] }] }));
+    render(App);
+    await wait();
+    expect(screen.getByText("Logitech G610")).toBeTruthy();
+    expect(screen.queryByText(/Logitech Logitech/)).toBeNull();
+  });
+
   it("opens Settings and Test my device from a keyboard on its USB cable, which the wizard lists", async () => {
     calls.status = vi.fn(async () => ({ ...empty(), receivers: [cable] }));
     calls.appSettings = vi.fn(async () => settings);

@@ -129,7 +129,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   [#33](https://github.com/hex-dump/perihub/issues/33)). The PRO X 2 (wireless id `40a9`, behind a `c54d`
   receiver, [issue #207](https://github.com/hex-dump/perihub/issues/207)) was read on Windows with PeriHub 0.10.0:
   profile format 7 in 16 sectors of 255 bytes, DPI 100 to 44000, polling rates 125 to 8000 Hz, no `0x8070` lights.
-- **PRO X2 SUPERSTRIKE** (profile format 8, [issue #616](https://github.com/hex-dump/perihub/issues/616)) is recognized through its LIGHTSPEED receiver (`c54d`; wireless id `40bd`) and with its cable id reported in `0x0003` (`046d:c0a8`, not yet tested on a cable or on Linux), and only read. Its report showed `0x2202` DPI (100 to 44000, 957 values, both axes), `0x8061` polling rates (125 to 8000 Hz through the receiver), battery (`0x1004`), no `0x8070` lights, and 16 sectors of 255 bytes in **profile format 8**. Because the format 8 layout is not documented yet, PeriHub sends only reads, does not parse or save format 8 profiles, and reads profile 1 and factory profile 1 into the next test report transcript.
+- **PRO X2 SUPERSTRIKE** (profile format 8, [issue #616](https://github.com/hex-dump/perihub/issues/616)) is recognized through its LIGHTSPEED receiver (`c54d`; wireless id `40bd`) and with its cable id reported in `0x0003` (`046d:c0a8`, not yet tested on a cable or on Linux), and only read. Its reports showed `0x2202` DPI (100 to 44000, 957 values, both axes; active X/Y 800, lift-off 2), `0x8061` polling rates (125 to 1000 Hz cable, 125 to 8000 Hz receiver; in use 1000 Hz), battery (`0x1004`), no `0x8070` lights, and 16 sectors of 255 bytes in **profile format 8** (blank profile list and factory profile 1 captured in comment #3). Because no saved format 8 profile is documented yet, PeriHub sends only reads and does not parse or save format 8 profiles.
 - **G304 X LIGHTSPEED** (profile format 7, [issue #353](https://github.com/hex-dump/perihub/issues/353)) is recognized with a cable (`046d:c0a7`) and through its LIGHTSPEED receiver (`c547`; wireless id `40bc`), and only read like the PRO mice above: `0x2202` DPI (100 to 25600 in steps of 50 on both axes, no lift-off distance), `0x8061` polling rates (125 to 1000 Hz), the battery (`0x1004`), and five profiles of 6 buttons in 16 sectors of 255 bytes; no `0x8070` lights. Nothing is written (format 7 is read-only, and PeriHub never switches its onboard mode).
 - **G309 LIGHTSPEED** (profile format 6, [issue #338](https://github.com/hex-dump/perihub/issues/338)) is recognized through its LIGHTSPEED
   receiver (`c53a`; wireless id `40b1`) and read like the PRO mice above: `0x2202` DPI (100 to 25600, 383 values, one axis, no lift-off
@@ -1420,6 +1420,7 @@ keyboard did not.
 | EVision RGB keyboard 320f 5064 | `320f:5064` | — | ✅ Supported |
 | EVision RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
+| EVision MageGee MK-AXE | `320f:50c4` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5055 | `320f:5055` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 50f6 | `320f:50f6` | — | 👁 Read-only |

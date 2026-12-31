@@ -11,6 +11,7 @@
     effectTakesColor,
     effectTakesPeriod,
     keyGroups,
+    logitechName,
     perKeyKeys,
     settableEffect,
     waveDirections,
@@ -473,7 +474,7 @@
       <p>
         <b>{t(waitingMemory ? "devices.lights.memAskTitle" : "devices.lights.askTitle", { name })}</b> {t(waitingMemory ? "devices.lights.memAskBody" : "devices.lights.askBody")}
       </p>
-      <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
+      <NoWarranty device={logitechName(name)} bind:accepted={understood} />
       <div class="row end">
         <button onclick={() => ((waiting = null), (understood = false))}>{t("devices.qmk.cancel")}</button>
         <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>{t("devices.lights.continue")}</button>

@@ -20,6 +20,12 @@ const KINDS: MessageKey[] = [
   "devices.kind.receiver",
 ];
 
+/** A Logitech device's name with the brand once ("Logitech G610", never "Logitech Logitech G610"). */
+export function logitechName(name: string): string {
+  const trimmed = name.trimStart();
+  return /^logitech(?:\s|$)/i.test(trimmed) ? trimmed : `Logitech ${name}`;
+}
+
 /** "Mouse", "Keyboard"…, or "Type 9" for a kind the specification does not list. */
 export function kindName(kind: number | null, tx: Tx = t): string {
   if (kind === null) return tx("devices.kind.device");

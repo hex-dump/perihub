@@ -452,6 +452,18 @@ describe("receiverTest", () => {
     expect(report).not.toContain("Receiver: USB cable, USB ID 046d:c339");
   });
 
+  // Issue #633: 0x0005 on the G610 already starts with "Logitech ".
+  it("does not repeat Logitech when 0x0005 already includes the brand prefix", () => {
+    const g610 = {
+      ...proKda,
+      product_id: 0xc338,
+      unsupported: [{ ...proKda.unsupported[0], name: "Logitech Gaming Keyboard G610" }],
+    };
+    const fields = receiverTest(g610, g610.unsupported[0], "0.20.0", "windows x86_64");
+    expect(fields.model).toBe("Logitech Gaming Keyboard G610");
+    expect(fields.report).toContain("Device index ff: Logitech Gaming Keyboard G610, HID++ 4.2");
+  });
+
   // Issue #212: on Linux the interface is left closed, and its descriptors come from sysfs.
   it("shows the report descriptors of a device's interfaces and says experimental for a driven one", () => {
     const g815 = {

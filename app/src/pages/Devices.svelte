@@ -6,7 +6,7 @@
   import { detectSize, type DetectedSize } from "../lib/keyboardFormFactor";
   import { keyboardCaps } from "../lib/keyboardGeometry";
   import { APEX_3_TKL, keyboardLayout, keyboardSize } from "../lib/keyboardLayout.svelte";
-  import { kindIcon, kindName } from "../lib/logitechFeatures";
+  import { kindIcon, kindName, logitechName } from "../lib/logitechFeatures";
   import type { StatusKind } from "../lib/status";
   import Icon from "../components/Icon.svelte";
   import KeyboardView from "../components/KeyboardView.svelte";
@@ -88,7 +88,7 @@
     for (const l of logitech) {
       const [kind, state] = logitechState(l);
       list.push({
-        page: "logitech", tab: l.tab, name: `Logitech ${l.device.name ?? kindName(l.device.kind)}`, kind, state, battery: l.device.battery,
+        page: "logitech", tab: l.tab, name: logitechName(l.device.name ?? kindName(l.device.kind)), kind, state, battery: l.device.battery,
         ...(kindIcon(l.device.kind) === "keyboard"
           ? { keyboard: { key: logitechLayoutKey(l.receiver, l.device), size: logitechSize(l.device) } }
           : { mouse: { id: l.device.wireless_id ?? 0, model: l.device.name ?? undefined } }),
