@@ -242,16 +242,9 @@
 {/snippet}
 
 <header class="page-head head">
-  <div class="head-text">
-    <div class="row title">
-      <h1>{t("gameLighting.title")}</h1>
-      <Status kind="experimental" label={t("shell.status.experimental")} chip />
-    </div>
-    <p class="muted">{t("gameLighting.intro")}</p>
-    <p class="muted small" role="note">
-      {t("gameLighting.feedback")}
-      <a href={DISCUSSIONS_URL} onclick={(e) => openLink(e, DISCUSSIONS_URL)}>{t("gameLighting.feedbackLink")}</a>
-    </p>
+  <div class="row title grow">
+    <h1>{t("gameLighting.title")}</h1>
+    <Status kind="experimental" label={t("shell.status.experimental")} chip />
   </div>
   {#if draft}
     <label class="master">
@@ -264,16 +257,18 @@
 {#if error}<p class="notice error" role="alert">{error}</p>{/if}
 {#if notice}<p class="notice ok" role="status">{notice}</p>{/if}
 {#if info && draft && status}
-  <div class="live small" role="status">
-    {#if status.listening !== null}
-      <Status kind="ok" label={t("gameLighting.listening", { address: `127.0.0.1:${status.listening}` })} />
-    {/if}
-    {#if status.active}<span>{t("gameLighting.active")}</span>{/if}
-    {#if status.last_game !== null && status.last_seen_secs !== null}
-      <span>{t("gameLighting.lastEvent", { game: names[status.last_game], seconds: status.last_seen_secs })}</span>
-    {/if}
-    {#if status.gg === "absent"}<span>{t("gameLighting.ggAbsent")}</span>{/if}
-  </div>
+  {#if status.listening !== null || status.active || (status.last_game !== null && status.last_seen_secs !== null) || status.gg === "absent"}
+    <div class="live small" role="status">
+      {#if status.listening !== null}
+        <Status kind="ok" label={t("gameLighting.listening", { address: `127.0.0.1:${status.listening}` })} />
+      {/if}
+      {#if status.active}<span>{t("gameLighting.active")}</span>{/if}
+      {#if status.last_game !== null && status.last_seen_secs !== null}
+        <span>{t("gameLighting.lastEvent", { game: names[status.last_game], seconds: status.last_seen_secs })}</span>
+      {/if}
+      {#if status.gg === "absent"}<span>{t("gameLighting.ggAbsent")}</span>{/if}
+    </div>
+  {/if}
   {#if status.gg === "running"}
     <p class="notice warn" role="status">{t("gameLighting.ggRunning")}</p>
   {:else if status.gg === "installed"}
@@ -323,7 +318,9 @@
 
     <section class="panel" id="game-panel" aria-labelledby="game-panel-title">
       {#if picked === "game_sense"}
-        <h2 id="game-panel-title">{t("gameLighting.gsCard")}</h2>
+        <div class="panel-head">
+          <h2 id="game-panel-title">{t("gameLighting.gsCard")}</h2>
+        </div>
         <p class="muted small">
           {t("gameLighting.gamesenseAllNote")}
           <a href={GAMESENSE_URL} onclick={(e) => openLink(e, GAMESENSE_URL)}>{t("gameLighting.gamesenseSdk")}</a>
@@ -401,67 +398,70 @@
       {:else}
         {@const game = picked}
         {@const plan = info.plans.find((p) => p.game === game)}
-        <h2 id="game-panel-title">{t("gameLighting.effectsIn", { game: names[game] })}</h2>
-        {#if plan}
-          <div class="setup">
-            {#if plan.file}
-              {#if plan.state === "foreign" || plan.state === "missing"}<code class="path">{plan.file}</code>{/if}
-              {#if plan.state === "foreign"}
-                <span class="muted small">{t("gameLighting.foreign")}</span>
-              {:else if plan.state === "missing"}
-                <button disabled={busy || dirty || !info.config.enabled || !info.config[plan.game]} onclick={() => act(async () => {
-                  if (plan.file) accept(await api.installGameLighting(plan.game, plan.file));
-                })}>{t("gameLighting.install")}</button>
-              {:else}
-                <div class="row wrap">
+        <div class="panel-head">
+          <h2 id="game-panel-title">{t("gameLighting.effectsIn", { game: names[game] })}</h2>
+          {#if plan}
+            <div class="setup">
+              {#if plan.file}
+                {#if plan.state === "foreign"}
+                  <span class="muted small">{t("gameLighting.foreign")}</span>
+                  <code class="path">{plan.file}</code>
+                {:else if plan.state === "missing"}
+                  <button disabled={busy || dirty || !info.config.enabled || !info.config[plan.game]} onclick={() => act(async () => {
+                    if (plan.file) accept(await api.installGameLighting(plan.game, plan.file));
+                  })}>{t("gameLighting.install")}</button>
+                  <code class="path">{plan.file}</code>
+                {:else}
                   <span class="muted small">{plan.state === "current" ? t("gameLighting.current") : t("gameLighting.outdated")}</span>
                   <button disabled={busy || dirty} onclick={() => act(async () => {
                     if (plan.file) accept(await api.removeGameLighting(plan.game, plan.file));
                   })}>{t("gameLighting.remove")}</button>
-                </div>
-                <details class="small">
-                  <summary>{t("dialogs.notice.details")}</summary>
-                  <code class="path">{plan.file}</code>
-                </details>
+                  <details class="small setup-details">
+                    <summary>{t("dialogs.notice.details")}</summary>
+                    <code class="path">{plan.file}</code>
+                  </details>
+                {/if}
+              {:else}
+                <span class="muted small">{t("gameLighting.notFound")}</span>
+                {#if plan.text && info.config.enabled && info.config[plan.game]}
+                  <details class="setup-details">
+                    <summary>{t("gameLighting.manual")}</summary>
+                    <p class="muted small">
+                      {t("gameLighting.manualBody", {
+                        file: "gamestate_integration_perihub.cfg",
+                        folder: plan.game === "cs2" ? "game/csgo/cfg" : "game/dota/cfg/gamestate_integration",
+                      })}
+                    </p>
+                    <textarea readonly aria-label={t("gameLighting.manualLabel", { game: names[plan.game] })} value={plan.text} rows="8"></textarea>
+                  </details>
+                {/if}
               {/if}
-            {:else}
-              <span class="muted small">{t("gameLighting.notFound")}</span>
-              {#if plan.text && info.config.enabled && info.config[plan.game]}
-                <details>
-                  <summary>{t("gameLighting.manual")}</summary>
-                  <p class="muted small">
-                    {t("gameLighting.manualBody", {
-                      file: "gamestate_integration_perihub.cfg",
-                      folder: plan.game === "cs2" ? "game/csgo/cfg" : "game/dota/cfg/gamestate_integration",
-                    })}
-                  </p>
-                  <textarea readonly aria-label={t("gameLighting.manualLabel", { game: names[plan.game] })} value={plan.text} rows="8"></textarea>
-                </details>
-              {/if}
-            {/if}
-          </div>
-        {/if}
-        <fieldset disabled={busy} class="fx-group">
-          <legend>{t("gameLighting.shared")}</legend>
-          <p class="muted small">{t("gameLighting.sharedNote")}</p>
-          <div class="fx-list">
-            <div class="fx" class:off={!draft.events.health_bar}>
-              <span class="cap health" aria-hidden="true"></span>
-              <label class="fx-name">
-                <span>{t("gameLighting.healthBar")}</span>
-                <input type="checkbox" class="switch" bind:checked={draft.events.health_bar} />
-              </label>
             </div>
-            {#each shared as [event, key] (event)}{@render effect(event, key)}{/each}
-          </div>
-        </fieldset>
-        <fieldset disabled={busy} class="fx-group">
-          <legend>{t("gameLighting.onlyIn", { game: names[game] })}</legend>
-          <div class="fx-list">
-            {#each only[game] as [event, key] (event)}{@render effect(event, key)}{/each}
-          </div>
-          <p class="muted small">{t("gameLighting.newEventsNote")}</p>
-        </fieldset>
+          {/if}
+        </div>
+        <div class="fx-columns">
+          <fieldset disabled={busy} class="fx-group">
+            <legend>{t("gameLighting.shared")}</legend>
+            <div class="fx-list">
+              <div class="fx" class:off={!draft.events.health_bar}>
+                <span class="cap health" aria-hidden="true"></span>
+                <label class="fx-name">
+                  <span>{t("gameLighting.healthBar")}</span>
+                  <input type="checkbox" class="switch" bind:checked={draft.events.health_bar} />
+                </label>
+              </div>
+              {#each shared as [event, key] (event)}{@render effect(event, key)}{/each}
+            </div>
+            <p class="muted small fx-note">{t("gameLighting.sharedNote")}</p>
+          </fieldset>
+          <fieldset disabled={busy} class="fx-group">
+            <legend>{t("gameLighting.onlyIn", { game: names[game] })}</legend>
+            <div class="fx-list">
+              {#each only[game] as [event, key] (event)}{@render effect(event, key)}{/each}
+            </div>
+            <p class="muted small fx-note">{t("gameLighting.newEventsNote")}</p>
+          </fieldset>
+        </div>
       {/if}
     </section>
   </div>
@@ -505,6 +505,13 @@
           </label>
         </div>
       </details>
+      <div class="help-notes">
+        <p class="muted small">{t("gameLighting.intro")}</p>
+        <p class="muted small" role="note">
+          {t("gameLighting.feedback")}
+          <a href={DISCUSSIONS_URL} onclick={(e) => openLink(e, DISCUSSIONS_URL)}>{t("gameLighting.feedbackLink")}</a>
+        </p>
+      </div>
     </div>
   </div>
 
@@ -543,114 +550,160 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 32px; }
-  .head-text { flex: 1 1 420px; min-width: 0; display: grid; gap: 6px; }
-  .head-text p { max-width: 78ch; }
-  .title { gap: 12px; flex-wrap: wrap; }
-  .live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-block: 16px 4px; color: var(--muted); }
-  .notice { margin-top: 12px; }
+  .head { margin-bottom: 8px; }
+  .title { gap: 12px; flex-wrap: wrap; min-width: 0; }
+  .master { max-width: 100%; }
+  .live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .live:empty { display: none; }
+  .notice { margin-top: 10px; }
 
   /* The games, and under them what the picked one lights up. */
-  .picker { display: grid; gap: 14px; margin-top: 24px; }
+  .picker { display: grid; gap: 12px; margin-top: 14px; }
   .games-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-  .game { position: relative; border: 1px solid transparent; border-radius: var(--radius); background: var(--panel); }
-  .game:hover { border-color: var(--line-hover); }
-  .game.picked { border-color: var(--accent); }
-  /* The picked card points at the panel under it. */
-  .game.picked::after {
-    content: "";
-    position: absolute;
-    left: 28px;
-    bottom: -8px;
-    width: 14px;
-    height: 14px;
+  .games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .game {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-bottom: 2px solid transparent;
+    border-radius: var(--radius);
     background: var(--panel);
-    border-right: 1px solid var(--accent);
-    border-bottom: 1px solid var(--accent);
-    transform: rotate(45deg);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .game:hover { border-color: var(--line-hover); border-bottom-color: transparent; }
+  .game.picked, .game.picked:hover {
+    background: var(--panel-2);
+    border-color: var(--line);
+    border-bottom-color: var(--accent);
   }
   .pick {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
-    width: 100%;
-    min-height: 72px;
-    padding: 14px 72px 14px 16px;
+    gap: 4px;
+    min-height: 54px;
+    padding: 10px 0 10px 14px;
     text-align: left;
     background: transparent;
     border: 0;
     border-radius: inherit;
   }
   .pick:hover:not(:disabled) { background: transparent; }
-  .game-name { font-size: 15px; font-weight: 650; }
-  .game > .switch { position: absolute; top: 14px; right: 14px; }
+  .pick :global(.status) { white-space: normal; text-align: left; align-items: flex-start; line-height: 1.3; }
+  .pick :global(.status svg) { margin-top: 1px; }
+  .game-name { font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+  .game > .switch { flex: none; margin-right: 14px; }
 
   .panel {
     display: grid;
-    gap: 20px;
-    padding: 24px;
-    border-radius: 14px;
-    background: var(--panel);
+    gap: 14px;
+    margin-top: 4px;
   }
-  .setup { display: grid; justify-items: start; gap: 8px; }
-  .wrap { flex-wrap: wrap; }
-  .fx-group { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
-  .fx-group legend { padding: 0; margin-bottom: 2px; font-size: 13px; font-weight: 600; }
-  .fx-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
-  .fx { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 12px 7px 8px; border-radius: var(--radius-sm); background: var(--panel-2); }
-  .fx-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .fx.off .fx-name span { color: var(--muted); }
-  /* The effect's own colour is what counts here: its switch is neutral. */
-  .fx .switch:checked { background: var(--text); border-color: var(--text); }
-  .fx .switch:checked::before { background: var(--panel); }
+  .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  .panel-head h2 { font-size: 16px; }
+  .setup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .setup-details { width: auto; max-width: 100%; }
+  .setup-details[open] { flex-basis: 100%; }
+  .setup-details[open] > :not(summary) { margin-top: 6px; }
 
-  /* The effect's colour on a keycap, as on the drawn keyboard: the cap is the colour picker. */
+  .fx-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 24px;
+    align-items: start;
+  }
+  .fx-group { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .fx-group legend { padding: 0; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .fx-list {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .fx {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 5px 12px 5px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .fx:last-child { border-bottom: 0; }
+  .fx-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .fx-name span { overflow-wrap: anywhere; line-height: 1.35; }
+  .fx.off .fx-name span { color: var(--muted); }
+  .fx-note { margin-top: 8px; }
+
+  /* Clean rounded color swatch picker with >=32px hit target. */
   .cap {
     flex: none;
-    width: 34px;
+    width: 32px;
     height: 32px;
-    padding: 4px 5px 8px;
-    border: 1px solid var(--kb-case-line);
-    border-radius: 6px;
-    background: var(--kb-cap);
-    box-shadow: inset 0 -4px 0 var(--kb-skirt), inset 0 1px 0 var(--kb-cap-hi);
+    padding: 3px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--field);
     cursor: pointer;
+    transition: border-color 0.12s;
   }
-  input.cap:hover:not(:disabled) { border-color: var(--line-hover); background: var(--kb-cap-hover); }
+  input.cap:hover:not(:disabled) { border-color: var(--line-hover); }
   input.cap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .cap::-webkit-color-swatch-wrapper { padding: 0; }
-  .cap::-webkit-color-swatch { border: 0; border-radius: 3px; box-shadow: 0 0 10px -1px var(--c); }
-  .cap::-moz-color-swatch { border: 0; border-radius: 3px; }
-  .fx.off .cap::-webkit-color-swatch { box-shadow: none; filter: saturate(0.4) brightness(0.65); }
+  .cap::-webkit-color-swatch { border: 0; border-radius: calc(var(--radius-sm) - 2px); }
+  .cap::-moz-color-swatch { border: 0; border-radius: calc(var(--radius-sm) - 2px); }
+  .fx.off .cap::-webkit-color-swatch { opacity: 0.45; filter: saturate(0.4); }
+  .fx.off .cap::-moz-color-swatch { opacity: 0.45; filter: saturate(0.4); }
   /* The health bar's colours are the game's: red, through yellow, to green. */
   .cap.health { position: relative; cursor: default; }
   .cap.health::before {
     content: "";
     position: absolute;
-    inset: 4px 5px 8px;
-    border-radius: 3px;
+    inset: 3px;
+    border-radius: calc(var(--radius-sm) - 2px);
     background: linear-gradient(90deg, #ff0000, #ffff00 50%, #00dc28);
   }
-  .fx.off .cap.health::before { filter: saturate(0.4) brightness(0.65); }
+  .fx.off .cap.health::before { opacity: 0.45; filter: saturate(0.4); }
 
-  .lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 24px 40px; margin-top: 32px; }
+  .lower {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px 24px;
+    margin-top: 28px;
+  }
   .devices { display: grid; margin: 0; padding: 0; border: 0; }
   .device { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line); }
-  .more { display: grid; }
+  .more { display: grid; min-width: 0; }
   /* The first summary lines up with the Devices title next to it. */
   .more details { padding-block: 0 12px; border-bottom: 1px solid var(--line); }
   .more details + details { padding-top: 12px; }
   summary { padding-block: 4px; font-weight: 600; cursor: pointer; }
   .more-body { display: grid; gap: 6px; padding-top: 12px; }
   .more-body h3:not(:first-child) { margin-top: 8px; }
+  .help-notes { display: grid; gap: 8px; padding-top: 14px; }
   .field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   input[type="number"] { width: 7rem; }
   .client { display: grid; justify-items: start; gap: 6px; }
   .stack { display: grid; justify-items: start; gap: 6px; font-weight: 600; }
-  .stack input { font-weight: 400; min-width: 16rem; }
-  .path { overflow-wrap: anywhere; }
+  .stack input { font-weight: 400; min-width: 16rem; max-width: 100%; }
+  .path { overflow-wrap: anywhere; max-width: 100%; }
   .discovery { display: grid; gap: 6px; }
   .path-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
   .gg-steps { display: grid; gap: 6px; justify-items: start; margin: 0; }
@@ -678,7 +731,7 @@
     overflow-y: auto;
     gap: 12px;
     padding: 24px;
-    border-radius: 14px;
+    border-radius: var(--radius);
     background: var(--panel);
     border: 1px solid var(--line-strong);
     box-shadow: var(--shadow-modal);
@@ -686,4 +739,8 @@
   .dialog h2, .dialog p { margin: 0; }
   .dialog h2 { font-size: 1.15rem; }
   .end { justify-content: flex-end; gap: 8px; }
+
+  @media (max-width: 820px) {
+    .games, .fx-columns, .lower { grid-template-columns: 1fr; }
+  }
 </style>
