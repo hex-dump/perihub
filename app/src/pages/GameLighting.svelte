@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { keyboardCaps, capsBounds } from "../lib/keyboardGeometry";
   import ActionBar from "../components/ActionBar.svelte";
   import NoWarranty from "../components/NoWarranty.svelte";
   import Section from "../components/Section.svelte";
@@ -84,6 +85,12 @@
   let understood = $state(false);
   /** The game whose effects and setup are shown under the games. */
   let picked = $state<LightingGame>("cs2");
+  // A local colour sample. Never start the hardware preview on hover or focus.
+  const caps = keyboardCaps("tkl", "ansi");
+  const bounds = capsBounds(caps);
+  let sample = $state<EventRow | null>(null);
+  const colour = $derived(sample && draft ? draft.events[sample[0]].color : null);
+
   let dirty = $derived(!!info && JSON.stringify(info.config) !== JSON.stringify(draft));
   watchUnsaved(() => dirty);
   let canPreview = $derived(
@@ -225,18 +232,18 @@
 
 {#snippet effect(event: LightingEvent, key: MessageKey)}
   {#if draft}
-    <div class="fx" class:off={!draft.events[event].enabled}>
+    <div role="group" class="fx" class:off={!draft.events[event].enabled}
+      onpointerenter={() => sample = [event, key]} onfocusin={() => sample = [event, key]}>
+      <label class="fx-name">
+        <input type="checkbox" bind:checked={draft.events[event].enabled} />
+        <span>{t(key)}</span>
+      </label>
       <input
         type="color"
         class="cap"
-        style:--c={draft.events[event].color}
         aria-label={t("gameLighting.eventColour", { label: t(key) })}
         bind:value={draft.events[event].color}
       />
-      <label class="fx-name">
-        <span>{t(key)}</span>
-        <input type="checkbox" class="switch" bind:checked={draft.events[event].enabled} />
-      </label>
     </div>
   {/if}
 {/snippet}
@@ -277,45 +284,75 @@
   {#if status.error}<p class="notice error" role="alert">{status.error}</p>{/if}
 
   <div class="picker">
-    <div class="games-head">
+    <div class="library">
       <h2>{t("gameLighting.games")}</h2>
-      <p class="muted small">{t("gameLighting.pickHint")}</p>
-    </div>
-    <div class="games">
-      {#each info.plans as plan (plan.game)}
-        {@const [kind, label] = gameState(plan.game)}
-        <div class="game" class:picked={picked === plan.game}>
-          <button class="pick" aria-pressed={picked === plan.game} aria-controls="game-panel" onclick={() => (picked = plan.game)}>
-            <span class="game-name">{names[plan.game]}</span>
-            <Status {kind} {label} />
-          </button>
-          <input
-            type="checkbox"
-            class="switch"
-            aria-label={t("gameLighting.useGame", { game: names[plan.game] })}
-            bind:checked={draft[plan.game]}
-            disabled={busy}
-          />
-        </div>
-      {/each}
-      {#if true}
-        {@const [kind, label] = gameState("game_sense")}
-        <div class="game" class:picked={picked === "game_sense"}>
-          <button class="pick" aria-pressed={picked === "game_sense"} aria-controls="game-panel" onclick={() => (picked = "game_sense")}>
-            <span class="game-name">{t("gameLighting.gsCard")}</span>
-            <Status {kind} {label} />
-          </button>
-          <input
-            type="checkbox"
-            class="switch"
-            aria-label={t("gameLighting.gamesenseAll")}
-            bind:checked={draft.gamesense_all}
-            disabled={busy || (status.gg !== "absent" && !draft.gamesense_all)}
-          />
-        </div>
-      {/if}
-    </div>
+      <div class="games">
+        {#each info.plans as plan (plan.game)}
+          {@const [kind, label] = gameState(plan.game)}
+          <div class="game" class:picked={picked === plan.game}>
+            <button class="pick" aria-pressed={picked === plan.game} aria-controls="game-panel" onclick={() => { picked = plan.game; sample = null; }}>
+              <svg class="symbol" viewBox="0 0 32 32" aria-hidden="true">
+                {#if plan.game === "cs2"}
+                  <circle cx="16" cy="16" r="11"/>
+                  <path d="M16 1v9m0 12v9M1 16h9m12 0h9M15 16h2"/>
+                {:else}
+                  <path d="M4 3l6 2 15 16-4 4L5 9zM18 27l9-9m-4 5 6 6M20 10l5-5 4-1-1 5-5 5M12 19l-5 5m-2-6 9 9m-5-4-6 6"/>
+                {/if}
+              </svg>
+              <span class="game-name">{names[plan.game]}</span>
+              <Status {kind} {label} />
+            </button>
+            <input
+              type="checkbox"
+              class="switch"
+              aria-label={t("gameLighting.useGame", { game: names[plan.game] })}
+              bind:checked={draft[plan.game]}
+              disabled={busy}
+            />
+          </div>
+        {/each}
+        {#if true}
+          {@const [kind, label] = gameState("game_sense")}
+          <div class="game" class:picked={picked === "game_sense"}>
+            <button class="pick" aria-pressed={picked === "game_sense"} aria-controls="game-panel" onclick={() => { picked = "game_sense"; sample = null; }}>
+              <svg class="symbol" viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M3 13v6m5-11v16m5-21v26m6-19v12m5-16v20m5-13v6"/>
+              </svg>
+              <span class="game-name">{t("gameLighting.gsCard")}</span>
+              <Status {kind} {label} />
+            </button>
+            <input
+              type="checkbox"
+              class="switch"
+              aria-label={t("gameLighting.gamesenseAll")}
+              bind:checked={draft.gamesense_all}
+              disabled={busy || (status.gg !== "absent" && !draft.gamesense_all)}
+            />
+          </div>
+        {/if}
+      </div>
 
+      <p class="muted small hint">{t("gameLighting.pickHint")}</p>
+      <Section title={t("gameLighting.devices")}>
+        {#if status.devices.length}
+          <fieldset disabled={busy} class="devices">
+            {#each status.devices as device (device.key)}
+              <label class="device">
+                <span>{device.experimental ? t("gameLighting.experimentalDevice", { label: device.label }) : device.label}</span>
+                <input
+                  type="checkbox"
+                  class="switch"
+                  checked={draft.devices.includes(device.key)}
+                  onchange={(e) => toggleDevice(device, e.currentTarget)}
+                />
+              </label>
+            {/each}
+          </fieldset>
+        {:else}
+          <p class="muted">{t("gameLighting.noDevices")}</p>
+        {/if}
+      </Section>
+    </div>
     <section class="panel" id="game-panel" aria-labelledby="game-panel-title">
       {#if picked === "game_sense"}
         <div class="panel-head">
@@ -412,12 +449,13 @@
                   })}>{t("gameLighting.install")}</button>
                   <code class="path">{plan.file}</code>
                 {:else}
-                  <span class="muted small">{plan.state === "current" ? t("gameLighting.current") : t("gameLighting.outdated")}</span>
-                  <button disabled={busy || dirty} onclick={() => act(async () => {
+                  {#if plan.state === "outdated"}<span class="muted small">{t("gameLighting.outdated")}</span>{/if}
+                  <button class="ghost small" disabled={busy || dirty} onclick={() => act(async () => {
                     if (plan.file) accept(await api.removeGameLighting(plan.game, plan.file));
                   })}>{t("gameLighting.remove")}</button>
                   <details class="small setup-details">
                     <summary>{t("dialogs.notice.details")}</summary>
+                    {#if plan.state === "current"}<p class="muted small">{t("gameLighting.current")}</p>{/if}
                     <code class="path">{plan.file}</code>
                   </details>
                 {/if}
@@ -443,16 +481,32 @@
           <fieldset disabled={busy} class="fx-group">
             <legend>{t("gameLighting.shared")}</legend>
             <div class="fx-list">
-              <div class="fx" class:off={!draft.events.health_bar}>
-                <span class="cap health" aria-hidden="true"></span>
+              <div role="group" class="fx" class:off={!draft.events.health_bar}
+                onpointerenter={() => sample = null} onfocusin={() => sample = null}>
                 <label class="fx-name">
+                  <input type="checkbox" bind:checked={draft.events.health_bar} />
                   <span>{t("gameLighting.healthBar")}</span>
-                  <input type="checkbox" class="switch" bind:checked={draft.events.health_bar} />
                 </label>
+                <span class="cap health" aria-hidden="true"></span>
               </div>
               {#each shared as [event, key] (event)}{@render effect(event, key)}{/each}
             </div>
             <p class="muted small fx-note">{t("gameLighting.sharedNote")}</p>
+            <figure class="sample" aria-hidden="true">
+              <svg viewBox={`0 0 ${bounds.width} ${bounds.height}`}>
+                {#each caps as cap (cap.usage)}
+                  <g transform={`translate(${cap.x} ${cap.y})`}
+                    color={colour ?? `hsl(${Math.round(126 * cap.x / (bounds.width - 1))} 95% 50%)`}>
+                    <rect x=".04" y=".05" width={cap.w - .08} height={cap.h - .1} rx=".14" fill="currentColor" opacity=".8" />
+                    <rect x=".08" y=".06" width={cap.w - .16} height={cap.h - .21} rx=".11" fill="var(--kb-cap)" />
+                    <rect x={cap.w / 2 - .09} y=".33" width=".18" height=".15" rx=".03" fill="currentColor" />
+                  </g>
+                {/each}
+              </svg>
+              <figcaption>{sample ? t(sample[1]) : t("gameLighting.healthBar")}
+                {#if colour}<code>{colour.toUpperCase()}</code>{/if}
+              </figcaption>
+            </figure>
           </fieldset>
           <fieldset disabled={busy} class="fx-group">
             <legend>{t("gameLighting.onlyIn", { game: names[game] })}</legend>
@@ -467,25 +521,6 @@
   </div>
 
   <div class="lower">
-    <Section title={t("gameLighting.devices")}>
-      {#if status.devices.length}
-        <fieldset disabled={busy} class="devices">
-          {#each status.devices as device (device.key)}
-            <label class="device">
-              <span>{device.experimental ? t("gameLighting.experimentalDevice", { label: device.label }) : device.label}</span>
-              <input
-                type="checkbox"
-                class="switch"
-                checked={draft.devices.includes(device.key)}
-                onchange={(e) => toggleDevice(device, e.currentTarget)}
-              />
-            </label>
-          {/each}
-        </fieldset>
-      {:else}
-        <p class="muted">{t("gameLighting.noDevices")}</p>
-      {/if}
-    </Section>
     <div class="more">
       <details>
         <summary>{t("gameLighting.howItWorks")}</summary>
@@ -505,13 +540,13 @@
           </label>
         </div>
       </details>
-      <div class="help-notes">
-        <p class="muted small">{t("gameLighting.intro")}</p>
-        <p class="muted small" role="note">
-          {t("gameLighting.feedback")}
-          <a href={DISCUSSIONS_URL} onclick={(e) => openLink(e, DISCUSSIONS_URL)}>{t("gameLighting.feedbackLink")}</a>
-        </p>
-      </div>
+    </div>
+    <div class="help-notes">
+      <p class="muted small">{t("gameLighting.intro")}</p>
+      <p class="muted small" role="note">
+        {t("gameLighting.feedback")}
+        <a href={DISCUSSIONS_URL} onclick={(e) => openLink(e, DISCUSSIONS_URL)}>{t("gameLighting.feedbackLink")}</a>
+      </p>
     </div>
   </div>
 
@@ -557,35 +592,50 @@
   .live:empty { display: none; }
   .notice { margin-top: 10px; }
 
-  /* The games, and under them what the picked one lights up. */
-  .picker { display: grid; gap: 12px; margin-top: 14px; }
-  .games-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-  .games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .picker {
+    display: grid;
+    grid-template-columns: clamp(278px, 26%, 344px) minmax(0, 1fr);
+    gap: clamp(24px, 3vw, 56px);
+    align-items: start;
+    margin-top: 12px;
+  }
+  .library {
+    padding: 18px;
+    background: var(--panel);
+    border-radius: var(--radius);
+    min-width: 0;
+  }
+  .games { margin: 12px -8px; }
   .game {
     display: flex;
     align-items: center;
-    gap: 10px;
-    border: 1px solid var(--line);
-    border-bottom: 2px solid transparent;
-    border-radius: var(--radius);
-    background: var(--panel);
-    transition: background 0.12s, border-color 0.12s;
+    gap: 6px;
+    border-radius: var(--radius-sm);
+    padding-right: 10px;
   }
-  .game:hover { border-color: var(--line-hover); border-bottom-color: transparent; }
-  .game.picked, .game.picked:hover {
-    background: var(--panel-2);
-    border-color: var(--line);
-    border-bottom-color: var(--accent);
+  .game + .game { margin-top: 4px; }
+  .game:hover { background: var(--panel-2); }
+  .game.picked { background: var(--panel-3); }
+  .game.picked .symbol, .game.picked .game-name { color: var(--accent); }
+  .symbol {
+    width: 25px;
+    height: 25px;
+    grid-row: span 2;
+    align-self: center;
+    color: var(--muted);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
   }
   .pick {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    min-height: 54px;
-    padding: 10px 0 10px 14px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 13px 0 13px 10px;
     text-align: left;
     background: transparent;
     border: 0;
@@ -593,15 +643,9 @@
   }
   .pick:hover:not(:disabled) { background: transparent; }
   .pick :global(.status) { white-space: normal; text-align: left; align-items: flex-start; line-height: 1.3; }
-  .pick :global(.status svg) { margin-top: 1px; }
   .game-name { font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
-  .game > .switch { flex: none; margin-right: 14px; }
-
-  .panel {
-    display: grid;
-    gap: 14px;
-    margin-top: 4px;
-  }
+  .hint { margin-bottom: 22px; }
+  .panel { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .panel-head {
     display: flex;
     flex-wrap: wrap;
@@ -609,7 +653,7 @@
     justify-content: space-between;
     gap: 8px 16px;
   }
-  .panel-head h2 { font-size: 16px; }
+  .panel-head h2 { font-size: 20px; }
   .setup {
     display: flex;
     flex-wrap: wrap;
@@ -629,58 +673,60 @@
     align-items: start;
   }
   .fx-group { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
-  .fx-group legend { padding: 0; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .fx-list {
-    display: flex;
-    flex-direction: column;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
+  .fx-group legend { padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+  .fx-list { border-top: 1px solid var(--line); }
   .fx {
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: 5px 12px 5px 10px;
+    gap: 8px;
+    min-height: 40px;
     border-bottom: 1px solid var(--line);
   }
-  .fx:last-child { border-bottom: 0; }
-  .fx-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .fx:hover, .fx:focus-within { background: var(--panel); }
+  .fx-name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 39px;
+    padding-left: 4px;
+  }
+  .fx-name input { flex: none; margin: 0; }
   .fx-name span { overflow-wrap: anywhere; line-height: 1.35; }
   .fx.off .fx-name span { color: var(--muted); }
-  .fx-note { margin-top: 8px; }
-
-  /* Clean rounded color swatch picker with >=32px hit target. */
-  .cap {
+  .fx-note { margin-top: 10px; }
+  .fx .cap {
     flex: none;
-    width: 32px;
-    height: 32px;
-    padding: 3px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: var(--field);
+    width: 46px;
+    height: 36px;
+    padding: 9px 5px;
+    border: none;
+    background: transparent;
     cursor: pointer;
-    transition: border-color 0.12s;
   }
-  input.cap:hover:not(:disabled) { border-color: var(--line-hover); }
-  input.cap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input.cap:focus-visible { outline: 2px solid var(--accent); }
   .cap::-webkit-color-swatch-wrapper { padding: 0; }
-  .cap::-webkit-color-swatch { border: 0; border-radius: calc(var(--radius-sm) - 2px); }
-  .cap::-moz-color-swatch { border: 0; border-radius: calc(var(--radius-sm) - 2px); }
-  .fx.off .cap::-webkit-color-swatch { opacity: 0.45; filter: saturate(0.4); }
-  .fx.off .cap::-moz-color-swatch { opacity: 0.45; filter: saturate(0.4); }
-  /* The health bar's colours are the game's: red, through yellow, to green. */
-  .cap.health { position: relative; cursor: default; }
+  .cap::-webkit-color-swatch { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .cap::-moz-color-swatch { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .cap.health { cursor: default; }
   .cap.health::before {
     content: "";
-    position: absolute;
-    inset: 3px;
-    border-radius: calc(var(--radius-sm) - 2px);
-    background: linear-gradient(90deg, #ff0000, #ffff00 50%, #00dc28);
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(90deg, red, yellow, #00dc28);
   }
-  .fx.off .cap.health::before { opacity: 0.45; filter: saturate(0.4); }
-
+  .sample { margin: 18px 0 0; width: min(100%, 340px); }
+  .sample svg {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    background: var(--kb-case);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .sample figcaption { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--muted); }
   .lower {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -697,7 +743,7 @@
   summary { padding-block: 4px; font-weight: 600; cursor: pointer; }
   .more-body { display: grid; gap: 6px; padding-top: 12px; }
   .more-body h3:not(:first-child) { margin-top: 8px; }
-  .help-notes { display: grid; gap: 8px; padding-top: 14px; }
+  .help-notes { display: grid; gap: 8px; }
   .field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   input[type="number"] { width: 7rem; }
   .client { display: grid; justify-items: start; gap: 6px; }
@@ -740,7 +786,18 @@
   .dialog h2 { font-size: 1.15rem; }
   .end { justify-content: flex-end; gap: 8px; }
 
+  @media (max-height: 700px) {
+    .sample { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+    .sample svg { width: 54%; padding: 5px; }
+    .sample figcaption { flex-direction: column; gap: 3px; margin: 0; }
+    .fx, .fx-name { min-height: 36px; }
+    .library { padding: 12px; }
+    .pick { padding-block: 9px; }
+  }
   @media (max-width: 820px) {
-    .games, .fx-columns, .lower { grid-template-columns: 1fr; }
+    .picker, .lower { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .fx-columns { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
