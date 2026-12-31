@@ -12,7 +12,7 @@
   import Mouse from "./pages/Mouse.svelte";
   import CorsairDevice from "./pages/CorsairDevice.svelte";
   import LogitechDevice from "./pages/LogitechDevice.svelte";
-  import { kindIcon, kindName } from "./lib/logitechFeatures";
+  import { kindIcon, kindName, logitechName } from "./lib/logitechFeatures";
   import type { ReceiverReport, UnsupportedReceiverDevice } from "./lib/api";
   import G300 from "./pages/G300.svelte";
   import Peripheral from "./pages/Peripheral.svelte";
@@ -510,7 +510,7 @@
       >
         <Icon name={kindIcon(device.kind)} />
         <span class="col tight">
-          <span class="name">Logitech {device.name ?? kindName(device.kind)}</span>
+          <span class="name">{logitechName(device.name ?? kindName(device.kind))}</span>
           {#if !receiver.open_slots.includes(device.slot)}
             <!-- A device on its own connection that PeriHub never opened (its node carries typing) is not faulty: it is closed on purpose. -->
             {#if receiver.direct && !receiver.reachable}

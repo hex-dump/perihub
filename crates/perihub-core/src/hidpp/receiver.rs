@@ -279,6 +279,12 @@ pub struct UnsupportedDevice {
     pub transcript: String,
 }
 
+fn logitech_name(name: &str) -> String {
+    let trimmed = name.trim_start();
+    let lower = trimmed.to_ascii_lowercase();
+    if lower == "logitech" || lower.starts_with("logitech ") { trimmed.to_owned() } else { format!("Logitech {name}") }
+}
+
 impl UnsupportedDevice {
     /// [`Self::read`], with the transcript of every request and answer since `dev` was opened, for
     /// the test report. `receiver_id`: the receiver's USB product id.
@@ -297,7 +303,7 @@ impl UnsupportedDevice {
         let ids = crate::replay::Device {
             vendor_id: "046d".into(),
             product_id: format!("{receiver_id:04x}"),
-            name: format!("Logitech {} through a {}", device.label(), name(receiver_id)),
+            name: format!("{} through a {}", logitech_name(&device.label()), name(receiver_id)),
         };
         device.transcript = dev.transcript(ids, crate::replay::Family::HidppReceiver).to_json();
         Ok(device)
@@ -877,5 +883,15 @@ mod tests {
             assert_eq!(request[1], 1);
             assert!(!(0x80..=0x83).contains(&request[2]));
         }
+    }
+
+    #[test]
+    fn logitech_name_does_not_repeat_the_brand_prefix() {
+        assert_eq!(logitech_name("G610 Orion"), "Logitech G610 Orion");
+        assert_eq!(logitech_name("Logitech Gaming Keyboard G610"), "Logitech Gaming Keyboard G610");
+        assert_eq!(logitech_name("logitech Gaming Keyboard G610"), "logitech Gaming Keyboard G610");
+        assert_eq!(logitech_name("  Logitech Gaming Keyboard G610"), "Logitech Gaming Keyboard G610");
+        assert_eq!(logitech_name("Logitech"), "Logitech");
+        assert_eq!(logitech_name("Logitech-like"), "Logitech Logitech-like");
     }
 }
