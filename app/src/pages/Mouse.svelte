@@ -490,7 +490,7 @@
   {#if info && mouse}
     {#if draft}
       <MouseProfiles {deviceKey} profiles={mouse.profiles} active={mouse.active_profile} {selected} unsaved={isUnsaved}
-        disabled={!!busy} onselect={selectProfile} opened={openedApp} bind:listed {onapps} />
+        disabled={!!busy} onselect={selectProfile} opened={openedApp} bind:listed {onapps} onerror={(e) => (error = e)} />
     {/if}
     <div class="telemetry" aria-label={t("mouse.page.liveState")}>
       {#if battery}

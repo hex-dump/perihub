@@ -2,7 +2,7 @@
   // The profiles, as G HUB lists them: the desktop's, then one for each app the user added. The slots of the
   // mouse's memory that hold them are another thing, with their own section (MouseMemory.svelte).
   import { onMount } from "svelte";
-  import { api, type AppRule, type MouseProfile } from "../lib/api";
+  import { api, errorText, type AppProfiles, type AppRule, type MouseProfile } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
   import { profileName } from "../lib/profileNames.svelte";
   import Icon from "./Icon.svelte";
@@ -24,9 +24,10 @@
     listed?: { number: number; name: string }[];
     /** Opens the list to choose an app that gets a profile. */
     onapps?: () => void;
+    onerror?: (message: string) => void;
   }
 
-  let { deviceKey, profiles, active, selected, unsaved, disabled, onselect, opened: asked, listed = $bindable([]), onapps }: Props = $props();
+  let { deviceKey, profiles, active, selected, unsaved, disabled, onselect, opened: asked, listed = $bindable([]), onapps, onerror }: Props = $props();
   let opened = $state(false);
   let root = $state<HTMLElement>();
   /** Null where PeriHub cannot see which app is in front. */
@@ -35,6 +36,10 @@
   let icons = $state<Record<string, string>>({});
   /** The app picked in the list: another one may use the same slot. */
   let picked = $state<AppRule | null>(null);
+
+  /** What keeps the mouse on one profile: an app, or a slot that is not an app's. */
+  let pinned = $state<{ app?: string | null; slot?: number | null }>({});
+  let locking = $state(false);
 
   const has = (n: number | null | undefined) => profiles.some((p) => p.number === n);
   const desktop = $derived(has(other) ? other! : has(active) ? active : profiles[0].number);
@@ -45,6 +50,19 @@
   const title = $derived(
     app ? app.name || app.app : selected === desktop ? t("settings.appProfiles.outside") : profileName(deviceKey, selected) || slot(selected),
   );
+
+  const isPinned = (n: number, rule: AppRule | null) =>
+    pinned.app ? !!rule && rule.app.trim().toLowerCase() === pinned.app.trim().toLowerCase() : pinned.slot === n;
+  const locked = $derived(isPinned(selected, app));
+  const elsewhere = $derived.by(() => {
+    if (locked) return null;
+    const rule = apps?.find((r) => isPinned(r.mouse_profile!, r));
+    if (rule) return rule.name || rule.app;
+    return pinned.app || !pinned.slot ? null : pinned.slot === desktop ? t("settings.appProfiles.outside") : slot(pinned.slot);
+  });
+  /** Just out of a game the mouse may still be on its profile, which is not the desktop's. */
+  const unsure = $derived(!has(other) && !!apps?.some((r) => r.mouse_profile === active));
+  const canLock = $derived(locked || (!unsure && !!profiles.find((p) => p.number === selected)?.enabled));
 
   $effect(() => {
     const names = new Map([[desktop, t("settings.appProfiles.outside")]]);
@@ -58,12 +76,34 @@
   onMount(() => {
     api.profiles?.()?.then((i) => {
       if (i.support.kind !== "supported") return;
-      other = i.profiles.other_mouse_profile ?? null;
+      take(i.profiles);
       apps = i.profiles.rules.filter((r) => has(r.mouse_profile));
       picked = apps.find((r) => r.app === asked) ?? null;
       if (apps.length) api.appIcons(apps.map((r) => r.app)).then((found) => (icons = found), () => {});
     }, () => {});
   });
+
+  function take(p: AppProfiles) {
+    other = p.other_mouse_profile ?? null;
+    pinned = { app: p.pinned, slot: p.pinned_slot };
+  }
+
+  /** The mouse stays on this profile whatever app is in front, or follows the apps again. */
+  async function lock() {
+    const [on, rule, n, home] = [!locked, app, selected, desktop];
+    locking = true;
+    try {
+      const next = { ...(await api.profiles()).profiles, pinned: on && rule ? rule.app : null, pinned_slot: on && !rule ? n : null };
+      // While it is locked, the profile in use no longer tells which one is the desktop's.
+      if (on) next.other_mouse_profile ??= home;
+      await api.setProfiles(next);
+      take(next);
+    } catch (e) {
+      onerror?.(errorText(e));
+    } finally {
+      locking = false;
+    }
+  }
 
   function pick(n: number, rule: AppRule | null) {
     picked = rule;
@@ -90,7 +130,7 @@
 
 {#snippet row(name: string, n: number, rule: AppRule | null)}
   <button class="item" aria-pressed={selected === n && app === rule} title={slot(n)} {disabled} onclick={() => pick(n, rule)}>
-    {@render picture(rule)}<span class="name">{name}</span>{#if unsaved(n)}<i title={t("mouse.page.unsaved")}></i>{/if}
+    {@render picture(rule)}<span class="name">{name}</span>{#if isPinned(n, rule)}<Icon name="lock" size={14} />{/if}{#if unsaved(n)}<i title={t("mouse.page.unsaved")}></i>{/if}
   </button>
 {/snippet}
 
@@ -108,11 +148,20 @@
     </div>
   {/if}
 </div>
+{#if apps}
+  <button class="lock" aria-pressed={locked} aria-label={t("settings.appProfiles.pin")} disabled={disabled || locking || !canLock} onclick={lock}
+    title={locked ? `${t("settings.appProfiles.pinned")}: ${title}` : elsewhere ? t("settings.appProfiles.otherPinned", { name: elsewhere }) : t("settings.appProfiles.pin")}>
+    <Icon name={locked ? "lock" : "unlock"} size={18} />
+  </button>
+{/if}
 
 <style>
   .picker { position: relative; }
   .toggle { display: flex; align-items: center; gap: 10px; width: 270px; padding: 9px 12px; font-weight: 600; text-align: left; background: var(--panel); border-color: transparent; }
   .toggle[aria-expanded="true"] { border-color: var(--line-hover); }
+  .lock { display: grid; flex: none; place-items: center; align-self: center; width: 42px; height: 42px; padding: 0; color: var(--muted); background: var(--panel); border-color: transparent; }
+  .lock:hover:not(:disabled) { color: var(--text); border-color: var(--line-hover); }
+  .lock[aria-pressed="true"] { color: var(--accent-2); background: var(--selection); }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   img, .blank { flex: none; width: 22px; height: 22px; border-radius: 5px; object-fit: contain; }
   .blank { display: grid; place-items: center; color: var(--muted); background: var(--panel-3); }

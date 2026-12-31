@@ -184,6 +184,7 @@
   /** The rule whose profile stays on. */
   const pinnedRule = $derived(profiles.rules.find((r) => !!profiles.pinned && same(r.app, profiles.pinned) && !!r.mouse_profile));
   const nameOf = (rule: AppRule) => rule.name || installed(rule.app)?.name || rule.app || t("settings.appProfiles.appOrGame");
+  const otherPinned = $derived(pinnedRule ? nameOf(pinnedRule) : profiles.pinned_slot ? t("settings.appProfiles.outside") : null);
   const kindOf = (rule: AppRule): AppKind => rule.kind ?? installed(rule.app)?.kind ?? "other";
 
   const byName = (a: InstalledGame, b: InstalledGame) => a.name.localeCompare(b.name);
@@ -311,6 +312,7 @@
 
   function pin(on: boolean) {
     profiles.pinned = on && rule ? rule.app : null;
+    profiles.pinned_slot = null;
     changed();
   }
 
@@ -556,7 +558,7 @@
                 <button class="open" aria-haspopup="dialog" onclick={() => (picked = "desktop")}>
                   <span class="icon none"><Icon name="mouse" /></span>
                   <span class="name">{t("settings.appProfiles.outside")}</span>
-                  {#if !profiles.other_mouse_profile}<span class="slot">{t("settings.appProfiles.goBack")}</span>{/if}
+                  {#if profiles.pinned_slot && !pinnedRule}<span class="slot">{t("settings.appProfiles.pinned")}</span>{:else if !profiles.other_mouse_profile}<span class="slot">{t("settings.appProfiles.goBack")}</span>{/if}
                 </button>
               </li>
               {#each profiles.rules as r, i (i)}
@@ -706,8 +708,8 @@
                   {#if slot && !full}
                     {#if !profileEnabled(slot)}
                       <div class="notice warn ask"><span>{t("settings.appProfiles.slotOff")}</span><button onclick={() => turnOn(slot!)}>{t("settings.appProfiles.turnOn")}</button></div>
-                    {:else if pinnedRule && pinnedRule !== rule}
-                      <div class="notice warn ask"><span>{t("settings.appProfiles.otherPinned", { name: nameOf(pinnedRule) })}</span><button onclick={() => pin(false)}>{t("settings.appProfiles.unpin")}</button></div>
+                    {:else if otherPinned && pinnedRule !== rule}
+                      <div class="notice warn ask"><span>{t("settings.appProfiles.otherPinned", { name: otherPinned })}</span><button onclick={() => pin(false)}>{t("settings.appProfiles.unpin")}</button></div>
                     {:else if !profiles.enabled && !pinnedRule}
                       <div class="notice warn ask"><span>{t("settings.appProfiles.autoOff")}</span><button onclick={() => { profiles.enabled = true; changed(); }}>{t("settings.appProfiles.turnOn")}</button></div>
                     {/if}
