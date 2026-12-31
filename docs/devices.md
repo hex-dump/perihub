@@ -1420,6 +1420,7 @@ keyboard did not.
 | EVision RGB keyboard 320f 5064 | `320f:5064` | — | ✅ Supported |
 | EVision RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
+| EVision MageGee MK-AXE | `320f:50c4` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5055 | `320f:5055` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 50f6 | `320f:50f6` | — | 👁 Read-only |
