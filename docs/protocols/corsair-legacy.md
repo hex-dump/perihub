@@ -1,8 +1,9 @@
-# Corsair legacy protocol, keyboards (K55 RGB, K70 RGB MK.2): what PeriHub relies on
+# Corsair legacy protocol, keyboards (K55 RGB, K70 RGB MK.2, K95 RGB): what PeriHub relies on
 
 This page describes, in our own words, the facts about the older protocol that Corsair keyboards, mice and mousepads
-spoke before the Bragi generation ([corsair-bragi.md](corsair-bragi.md)), as far as the **K55 RGB** (`1b1c:1b3d`) and the
-**K70 RGB MK.2** (`1b1c:1b49`, only read: [its own section](#k70-rgb-mk2-1b1c1b49-read-only)) need it. PeriHub's code
+spoke before the Bragi generation ([corsair-bragi.md](corsair-bragi.md)), as far as the **K55 RGB** (`1b1c:1b3d`), the
+**K70 RGB MK.2** (`1b1c:1b49`, only read: [its own section](#k70-rgb-mk2-1b1c1b49-read-only)) and the
+**K95 RGB** (`1b1c:1b11`, only read: [its own section](#k95-rgb-1b1c1b11-read-only)) need it. PeriHub's code
 (`crates/perihub-core/src/peripheral/corsair_legacy.rs`) is written from this page only. No code from other projects was
 copied or translated.
 
@@ -24,6 +25,15 @@ Sources (read only, for the protocol facts; none of them was run):
   descriptors, as PeriHub 0.11.1 read them on Windows (bcdDevice `0x3009`, iCUE).
 - The device request [#491](https://github.com/hex-dump/perihub/issues/491): the same of a K70 RGB MK.2, read by PeriHub
   0.18.0 on Windows (bcdDevice `0x0324`).
+- The device request [#645](https://github.com/hex-dump/perihub/issues/645): the USB interfaces and report descriptors of
+  a K95 RGB (`1b1c:1b11`), read by PeriHub 0.20.0 on Linux (bcdDevice `0x0308`).
+- For the K95 RGB (`1b1c:1b11`), from ckb-next (`src/daemon/usb.h`, `FIRMWARE.unsigned`): its product id (`0x1b11`,
+  distinct from the older non-RGB K95 `0x1b08`, the K95 PLATINUM `0x1b2d` and the K95 PLATINUM XT `0x1b89`), that it
+  uses this older protocol rather than Bragi, is not in the file-based hardware-save or adjustable-polling-rate sets,
+  uses 9-bit rather than 24-bit per-key colour, requires an unclean exit workaround for Linux `usbhid`, and has firmware
+  `3.08` (`K95 RGB_App_v308.bin`). From `corsair-protocol` (`lsusb/1b1c/1b11/0130` and `0205`): the USB interface layouts
+  of its earlier firmware revisions (`1.30` and `2.05`). From OpenRGB (`CorsairPeripheralControllerDetect.cpp`): its
+  detection on interface 1, usage page `ffc2`.
 
 Nothing here was verified on a K55 RGB or a K70 RGB MK.2 by PeriHub yet. Facts both code bases agree on are marked
 **(both)**, facts from one only are marked with it, and facts from ckb-next's notes are marked **(notes)**.
@@ -88,7 +98,7 @@ Bytes of the 64-byte answer, counted without a report id **(notes: layout; ckb-n
 | 23 | physical layout of a keyboard (ANSI, ISO, ABNT, JIS, Dubeolsik) **(both)**, which ckb-next says **the K55 cannot report**: PeriHub does not read it there. On the other keyboards: `00` ANSI, `01` ISO, `02` ABNT, `03` JIS, `04` Dubeolsik **(both)**; the recordings have `00` on US keyboards, `01` on a UK and a German one, `02` on a Brazilian and `03` on a Japanese one |
 
 PeriHub keeps the page read-only, with the reason, if the vendor is not Corsair, the product is not the one of its USB id
-(`1b3d` or `1b49`, in either order), or the kind is not a keyboard.
+(`1b3d`, `1b49` or `1b11`, in either order), or the kind is not a keyboard.
 
 ### Taking control without losing the keys (`07 04 02` and field `40`)
 
@@ -188,6 +198,49 @@ nobody has confirmed one of this protocol):
 - **The lighting and profiles stored in the keyboard.** ckb-next puts this keyboard among those that keep them as files, a
   format it does not support yet; no source says how to only read them.
 - **Key remapping and macros**: as for the K55 RGB below.
+
+## K95 RGB (`1b1c:1b11`), read-only
+
+Asked for in [#645](https://github.com/hex-dump/perihub/issues/645) (PeriHub 0.20.0 on Linux, `bcdDevice 0x0308`).
+ckb-next places `1b1c:1b11` in this older protocol (not Bragi), and OpenRGB detects it on interface 1, usage page
+`ffc2` **(both)**. It is distinct from the K95 non-RGB (`1b08`), K95 PLATINUM (`1b2d`) and K95 PLATINUM XT (`1b89`).
+
+### Firmware revisions and Linux interface safety
+
+The USB interface layout of `1b1c:1b11` changes across firmware revisions:
+
+| `bcdDevice` | Source | USB interfaces | Interface 1 contents |
+|---|---|---|---|
+| `0x0130` (`1.30`) | `corsair-protocol` (`lsusb/1b1c/1b11/0130`) | 4 (`0`..`3`) | Keyboard collection (`0001/0006`, report id `01`, 66 bytes, 21-byte IN endpoint): **carries typing** |
+| `0x0205` (`2.05`) | `corsair-protocol` (`lsusb/1b1c/1b11/0205`) | 3 (`0`..`2`) | 112-byte HID descriptor on a 64-byte IN endpoint (descriptor unavailable in the listing; control OUT is on interface 2) |
+| `0x0308` (`3.08`) | Request [#645](https://github.com/hex-dump/perihub/issues/645) | 2 (`0`, `1`) | Vendor `ffc2/0004` only (29-byte descriptor, no report id: 64 bytes in, 64 out, 64 feature) |
+
+On firmware `3.08` (`#645`), interface 0 carries the keyboard (`0001/0006`, id `01`), consumer (`000c/0001`, id `02`)
+and vendor collections `ffc0/0002` (id `03`) and `ffc2/0003` (id `0e`). Because firmware `1.30` carries typing on
+interface 1 and firmware `2.05` has an unverified 112-byte descriptor there, the Linux udev rule
+(`packaging/linux/70-perihub.rules`) opens interface 1 of `1b1c:1b11` **only** when `ATTRS{bcdDevice}=="0308"`. Earlier
+firmware revisions stay closed on Linux. PeriHub also checks `node_carries_typing` before opening any keyboard node on
+Linux.
+
+### What PeriHub sends and leaves out
+
+**PeriHub sends it the identification (`0e 01`) and nothing else**, using the same interrupt-then-feature-report path as
+the K70 RGB MK.2, and shows the firmware (`3.08` expected for `bcdDevice 0x0308`), bootloader, polling interval and
+physical layout (byte 23). It accepts the product id `1b11` in either byte order because nobody has recorded a K95 RGB
+`0e 01` answer in `corsair-protocol` (`sniffs/` has no `1b11` file).
+
+Left out (read-only):
+
+- No tester has confirmed any write command on a keyboard of this older protocol (the K70 RGB MK.2 confirmation in #599
+  covers read-only identification only). Under [CONTRIBUTING.md](../../CONTRIBUTING.md#new-devices), a new keyboard of
+  this family stays read-only.
+- **Per-key lighting (`7f` stream):** uses 9-bit colours per key (not in ckb-next's `IS_FULLRANGE`), has no read-back,
+  and requires the special-function switch (`07 04 02`) and key input table. ckb-next also marks this model with
+  `NEEDS_UNCLEAN_EXIT` for Linux `usbhid`.
+- **Polling rate (`07 0a`):** ckb-next does not list `1b11` in `SUPPORTS_ADJRATE`; the interval is only read.
+- **Onboard profiles, key remapping and macros:** not in ckb-next's `USES_FILE_HWSAVE`; no source documents a safe
+  read-only layout for them. The reporter notes in #645 that onboard profiles only store lighting while iCUE stores
+  local profiles for lighting, remapping and macros.
 
 ## What PeriHub sends to the K55 RGB
 

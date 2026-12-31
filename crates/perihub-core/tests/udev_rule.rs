@@ -113,6 +113,9 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
             assert!(!line.contains("ID_USB_INTERFACE_NUM"), "{line}");
             continue;
         }
+        if line.contains(r#"ATTRS{idProduct}=="1b11""#) {
+            assert!(line.contains(r#"ATTRS{bcdDevice}=="0308""#), "{line}");
+        }
         assert!(line.contains(r#"ENV{ID_USB_INTERFACE_NUM}=="01""#), "{line}");
     }
     let in_rule =
@@ -121,7 +124,7 @@ fn udev_rule_opens_only_the_control_interface_of_the_corsair_devices() {
         .iter()
         .map(|m| format!("{:04x}", m.product_id))
         .chain(perihub_core::corsair::models::RECEIVERS.iter().map(|(id, _)| format!("{id:04x}")))
-        // The K55 RGB, K70 RGB MK.2, SCIMITAR RGB, HARPOON RGB and SCIMITAR PRO RGB, of the older protocol, are models of the other brands' drivers.
+        // The K95 RGB, K55 RGB, K70 RGB MK.2, SCIMITAR RGB, HARPOON RGB and SCIMITAR PRO RGB, of the older protocol, are models of the other brands' drivers.
         .chain(
             perihub_core::peripheral::models()
                 .filter(|m| m.vendor_id == 0x1B1C)
