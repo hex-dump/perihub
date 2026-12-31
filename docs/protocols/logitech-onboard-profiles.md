@@ -669,14 +669,40 @@ say that the layout is not checked: a tester compares them with the official sof
 The PRO X2 SUPERSTRIKE (wireless id `40bd`, cable id `c0a8` in `0x0003`, behind a `c54d` receiver,
 firmware `BL2 73.00.0011` / `MPM 42.00.0011`, [#616](https://github.com/hex-dump/perihub/issues/616))
 reports `01 08 01 05 01 05 10 00 ff 0a 04` from `0x8100`: memory model 1, **profile format 8**, macro
-format 1, 5 profiles (1 factory), 5 buttons and 16 sectors of 255 bytes. It has `0x2202` (100 to 44000
-DPI, 957 values, axes answer `00 05 0f`) and `0x8061` (125 to 8000 Hz through the receiver, mask `00 7f`).
-Compared with the PRO X 2 ([#207](https://github.com/hex-dump/perihub/issues/207)), its feature table
-also lists `0x1b0c v0`, `0x9403 v0` (flags `70`) and `0x1e30 v0` (flags `70`), and `0x1877 v0` (flags `70`)
-instead of `0x1875 v0`. The report of #616 was recorded before the mouse was in `hidpp::models::MODELS`, so
-it contains no profile sector and no active DPI reading. **PeriHub does not assume a layout for format 8**:
-it keeps the mouse strictly read-only, reads `0x2202` and `0x8061` when opened, and reads profile 1 and
-factory profile 1 into the next test report transcript.
+format 1, 5 profiles (1 factory), 5 buttons and 16 sectors of 255 bytes. Compared with the PRO X 2
+([#207](https://github.com/hex-dump/perihub/issues/207)), its feature table also lists `0x1b0c v0`,
+`0x9403 v0` (flags `70`) and `0x1e30 v0` (flags `70`), and `0x1877 v0` (flags `70`) instead of `0x1875 v0`.
+
+A follow-up test report on `test/logitech-pro-x2-superstrike-616@bfa80e9` (issue #616, comment #3,
+Windows, `crates/perihub-core/tests/fixtures/transcripts/logitech-pro-x2-superstrike.json`) read:
+
+- `0x2202`: DPI 100 to 44000 (957 values) on X and Y (axes answer `00 05 0f`), and active DPI
+  `00 03 20 03 20 03 20 03 20 02` (X 800, default X 800, Y 800, default Y 800, lift-off distance 2).
+- `0x8061`: cable rates `00 0f` (125 to 1000 Hz), receiver rates `00 7f` (125 to 8000 Hz), rate in
+  use index `3` (1000 Hz).
+- `0x8100`: onboard mode `01` (function 2), active profile `01 01` (function 4, factory profile 1),
+  sector `0x0000` (profile list) all `FF` (255 bytes, blank list so factory profiles are in use),
+  and **factory profile 1** (sector `0x0101`, 255 bytes):
+
+  | Offset | Length | Observed bytes | Notes |
+  |---|---|---|---|
+  | 0–1 | 2 | `03 03` | same position as format 7's wireless/wired rate indexes (`3` = 1000 Hz) |
+  | 2–3 | 2 | `00 00` | same position as format 7's default/shift DPI indexes |
+  | 4–28 | 5 × 5 | `20 03 20 03 02`, `b0 04 b0 04 02`, `40 06 40 06 02`, `60 09 60 09 02`, `80 0c 80 0c 02` | five X/Y/LOD entries little-endian: 800, 1200, 1600, 2400, 3200 DPI, lift-off `2` (matches `0x2202` active DPI) |
+  | 29–37 | 9 | `00 00 00 00 ff 00 ff ff ff` | unknown (offset 37 is `ff`, as in the PRO X 2 DEX's format 7 profiles) |
+  | 38–43 | 6 | `14 08 0c 14 08 0c` | unknown: two identical 3-byte sequences (20, 8, 12) |
+  | 44–47 | 4 | `3c 00 2c 01` | 60 and 300 little-endian (same position as format 7 timeouts) |
+  | 48–67 | 5 × 4 | `80 01 00 01` … `80 01 00 10` | five standard mouse buttons (buttons 1 to 5) |
+  | 68–207 | 140 | all `ff` | blank button, second-layer, and name areas |
+  | 208–229 | 2 × 11 | `03 00 00 00 00 00 1f 40 00 00 00` (twice) | two `0x03` cycling blocks, period 8000 ms, brightness `0` (100 %) |
+  | 230–251 | 2 × 11 | `03 00 00 00 00 00 1f 40 32 00 00` (twice) | two `0x03` cycling blocks, period 8000 ms, brightness `0x32` (50 %) |
+  | 252 | 1 | `03` | same position as format 5/10 animation byte |
+  | 253–254 | 2 | `ff ff` | blank CRC area (factory profile) |
+
+No saved (non-factory) format 8 profile has been captured yet, and offsets 29–43 (including
+`14 08 0c 14 08 0c`) are undocumented. **PeriHub does not assume a layout for format 8**: it keeps
+the mouse strictly read-only, does not parse or save format 8 profiles, and reads `0x2202`, `0x8061`,
+and profile 1 / factory profile 1 read-only.
 
 ## The G604, and a mouse over Bluetooth Low Energy
 
