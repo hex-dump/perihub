@@ -204,6 +204,9 @@ pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x5064], "RGB keyboard 320f 5064", EDIT),
     keyboard(0x320F, &[0x5078], "RGB keyboard 320f 5078", READ),
     keyboard(0x320F, &[0x5084], "RGB keyboard 320f 5084", READ),
+    // MageGee MK-AXE (issue #632): Windows HID descriptor declares interface 1, usage page ff1c, usage 0092,
+    // report id 04 (in 64, out 64), shared with keyboard collection 0001/0006. Read-only until a test report arrives.
+    keyboard(0x320F, &[0x50C4], "MageGee MK-AXE", READ),
     keyboard(0x320F, &[0x5041], "RGB keyboard 320f 5041", PROFILED),
     // More ids of OpenRGB's newer controller (the X-Bows / Wobkey Rainy 75 5055, the KeebMonkey WK870 50f6 added on
     // 2026-12-06, and the Endorfy Omnis, another maker's vendor id): read like 5041, nothing is written.
@@ -1819,6 +1822,35 @@ mod tests {
         assert_eq!(all[0].product_ids, [0x505B]);
         assert!(!super::super::opened_on_linux(model(0x320F, 0x5000)), "the interface also carries typing");
         assert!(!super::super::opened_on_linux(model(0x320F, 0x505B)), "the interface also carries typing");
+    }
+
+    #[test]
+    fn magegee_mk_axe_is_read_only_and_closed_on_linux() {
+        let m = model(0x320F, 0x50C4);
+        assert_eq!(m.brand, "EVision");
+        assert_eq!(m.name, "MageGee MK-AXE");
+        assert_eq!(m.kind, Kind::Keyboard);
+        assert_eq!(m.interface, Some(1));
+        assert_eq!(m.usage_page, Some(0xFF1C));
+        match m.protocol {
+            Protocol::Evision(p) => {
+                assert_eq!(p.layout, Layout::One);
+                assert!(!p.edit && !p.all_modes && !p.shared && p.k708.is_none());
+            }
+            other => panic!("unexpected protocol: {other:?}"),
+        }
+        assert!(!super::super::opened_on_linux(m), "interface 1 also carries typing");
+
+        let state = keyboard_505b();
+        let mut task = start_for_test(Box::new(fake(state.clone())), m, 0x50C4, true, temp("magegee-mk-axe")).unwrap();
+        assert_eq!(task.info.problem, None);
+        assert!(!task.info.editable && task.info.limits == Limits::default());
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 4;
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(commands_sent(&state).iter().all(|&c| c == READ_CONFIG), "{:?}", commands_sent(&state));
+        assert_eq!(header(&state, HEADER_AT_ONE)[0], 6);
+        let _ = std::fs::remove_dir_all(task.backups());
     }
 
     #[test]

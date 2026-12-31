@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 423,
-    "records": 459,
-    "usb_ids": 512,
+    "models": 424,
+    "records": 460,
+    "usb_ids": 513,
     "brands": 19
   },
   "models": [
@@ -4423,6 +4423,46 @@
             "kind": "interface",
             "interface": 2,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-magegee-mk-axe",
+      "brand": "EVision",
+      "name": "MageGee MK-AXE",
+      "full_name": "EVision MageGee MK-AXE",
+      "aliases": [
+        "EVision MageGee MK AXE",
+        "MageGee MK AXE",
+        "MageGeeMKAXE"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-magegee-mk-axe.html",
+      "level": "read_only",
+      "ids": [
+        "320f:50c4"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:50c4"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {
