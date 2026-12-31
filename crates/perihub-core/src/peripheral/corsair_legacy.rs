@@ -1,11 +1,13 @@
-//! Corsair keyboards of the older protocol, which the Bragi models in [`crate::corsair`] replaced: the K55 RGB and the
-//! K70 RGB MK.2 (read-only). The protocol is in `docs/protocols/corsair-legacy.md`, written from facts in ckb-next's
-//! protocol notes and daemon and in OpenRGB (GPL: no code was copied). Nobody has tried it with PeriHub yet.
+//! Corsair keyboards of the older protocol, which the Bragi models in [`crate::corsair`] replaced: the K55 RGB, the
+//! K70 RGB MK.2 (read-only) and the K95 RGB (read-only). The protocol is in `docs/protocols/corsair-legacy.md`,
+//! written from facts in ckb-next's protocol notes and daemon and in OpenRGB (GPL: no code was copied).
 //!
 //! The keyboards have one control interface (1, usage page `ffc2`) with 64-byte reports without a report id, and
-//! nothing typed arrives there. PeriHub reads the identification (`0e 01`: firmware, bootloader, polling interval, kind,
-//! and on the K70 RGB MK.2 the physical layout) and keeps the page read-only, with the reason, if it does not describe
-//! the keyboard of that USB id. The identification is all PeriHub sends to the K70 RGB MK.2.
+//! nothing typed arrives there (for the K95 RGB `1b1c:1b11`, verified on firmware `3.08` in #645; earlier revisions
+//! carry typing or an unverified descriptor on interface 1 and stay closed by the Linux udev rule). PeriHub reads the
+//! identification (`0e 01`: firmware, bootloader, polling interval, kind, and on the K70 RGB MK.2 and K95 RGB the
+//! physical layout) and keeps the page read-only, with the reason, if it does not describe the keyboard of that USB id.
+//! The identification is all PeriHub sends to the K70 RGB MK.2 and the K95 RGB.
 //!
 //! The K55 RGB has three lighting zones, and no source reads their colours back, so they are sent one setting at a
 //! time, as blind settings, with the warning of every setting that cannot be checked. The first colour takes the
@@ -33,6 +35,7 @@ pub const VENDOR: u16 = crate::corsair::CORSAIR;
 /// The keyboards' control interface: the same number as the Bragi devices' (see [`crate::corsair::CONTROL_INTERFACE`]).
 const INTERFACE: i32 = crate::corsair::CONTROL_INTERFACE;
 const USAGE_PAGE: u16 = 0xFFC2;
+pub const K95_RGB: u16 = 0x1B11;
 pub const K55_RGB: u16 = 0x1B3D;
 pub const K70_RGB_MK2: u16 = 0x1B49;
 
@@ -129,6 +132,7 @@ pub const COMMANDS: &[Command] = &[
     change(&[SET, ZONES, 0x00, 0x00], "colours of the three zones"),
 ];
 
+const K95: Params = Params { product_id: K95_RGB, name: "K95 RGB", read_only: true, layout: true };
 const K55: Params = Params { product_id: K55_RGB, name: "K55 RGB", read_only: false, layout: false };
 const K70_MK2: Params = Params { product_id: K70_RGB_MK2, name: "K70 RGB MK.2", read_only: true, layout: true };
 
@@ -145,7 +149,7 @@ const fn model(product_ids: &'static [u16], params: Params) -> Model {
     }
 }
 
-pub const MODELS: &[Model] = &[model(&[K55_RGB], K55), model(&[K70_RGB_MK2], K70_MK2)];
+pub const MODELS: &[Model] = &[model(&[K95_RGB], K95), model(&[K55_RGB], K55), model(&[K70_RGB_MK2], K70_MK2)];
 
 pub(super) fn packet(bytes: &[u8]) -> [u8; PACKET] {
     let mut p = [0u8; PACKET];
@@ -1039,6 +1043,104 @@ mod tests {
     #[test]
     fn the_k70_mk2_is_opened_on_its_control_interface_only() {
         let model = find(VENDOR, K70_RGB_MK2).unwrap();
+        assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
+        assert!(opened_on_linux(model));
+    }
+
+    /// A K95 RGB as the sources describe it, with the release number of issue #645 (0x0308) as its firmware.
+    /// Nobody has recorded a K95 RGB `0e 01` answer yet, so the product bytes can be tested in either order.
+    fn k95_identification(product: [u8; 2], kind: u8, layout: u8) -> Vec<u8> {
+        let head = [
+            0x0E, 0x01, 0, 0, 1, 1, 0, 1, 0x08, 0x03, 0x01, 0x00, 0x1C, 0x1B, product[0], product[1], 1, 1, 0, 0, kind,
+            0xFF, 0x40, layout, 3,
+        ];
+        let mut a = vec![0u8; PACKET];
+        a[..head.len()].copy_from_slice(&head);
+        a
+    }
+
+    fn k95(product: [u8; 2], kind: u8, layout: u8) -> FakeHid {
+        FakeHid::new(move |req| {
+            if req[..2] == [GET, IDENT] { vec![k95_identification(product, kind, layout)] } else { Vec::new() }
+        })
+    }
+
+    fn start_k95(hid: &FakeHid, name: &str) -> PeripheralTask {
+        let model = find(VENDOR, K95_RGB).unwrap();
+        let backups = std::env::temp_dir().join(format!("perihub-test-corsair-k95-{name}-{}", std::process::id()));
+        // Changes are allowed on the connection: the driver itself keeps the keyboard read-only.
+        start_for_test(Box::new(hid.clone()), model, K95_RGB, true, backups).unwrap()
+    }
+
+    #[test]
+    fn the_k95_rgb_is_only_read_and_shows_firmware_polling_and_layout() {
+        let hid = k95([0x11, 0x1B], KIND_KEYBOARD, 1);
+        let mut task = start_k95(&hid, "read");
+        let info = task.info.clone();
+        assert_eq!((info.brand.as_str(), info.model.as_str()), ("Corsair", "K95 RGB"));
+        assert_eq!(info.problem, None);
+        assert_eq!(info.firmware.as_deref(), Some("3.08"));
+        assert_eq!(info.settings.polling_hz, Some(1000));
+        assert_eq!(info.layout.as_ref().unwrap().physical, Some(kblayout::Physical::Iso));
+        assert!(info.limits.polling_hz.is_empty() && info.blind.is_empty());
+        assert!(info.readable && !info.editable && !info.can_save);
+        assert!(task.set_blind(ALL_ID, &color("#ff0000")).is_err());
+        assert!(task.set_blind(CONTROL_ID, &BlindValue::Choice(KEYBOARD_ITSELF.into())).is_err());
+        let mut wanted = info.settings.clone();
+        wanted.polling_hz = Some(500);
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(
+            !hid.sent().is_empty() && hid.sent().iter().all(|r| r[..] == packet(&[GET, IDENT])),
+            "{:02x?}",
+            hid.sent()
+        );
+        assert!(crate::game_lighting::allow::sink_for(&info, true).is_none());
+    }
+
+    #[test]
+    fn the_k95_rgb_product_id_is_accepted_in_either_byte_order() {
+        for product in [[0x11, 0x1B], [0x1B, 0x11]] {
+            let task = start_k95(&k95(product, KIND_KEYBOARD, 0), "order");
+            assert_eq!(task.info.problem, None, "{product:02x?}");
+        }
+    }
+
+    #[test]
+    fn the_k95_rgb_accepts_no_command_but_the_identification() {
+        let mut driver = CorsairLegacy::new(K95);
+        assert!(driver.commands().iter().all(|c| c.effect == Effect::Read));
+        assert!(driver.blind_settings().is_empty());
+        let hid = k95([0x11, 0x1B], KIND_KEYBOARD, 0);
+        let mut io = Io::new(Box::new(hid.clone()), driver.commands(), true);
+        assert_eq!(io.check(&packet(&[GET, IDENT])).unwrap(), Effect::Read);
+        for bytes in [
+            [0x07, 0x04, 0x02, 0x00, 0x00],
+            [0x07, 0x05, 0x02, 0x00, 0x03],
+            [0x07, 0x05, 0x01, 0x00, 0x00],
+            [0x07, 0x0A, 0x00, 0x00, 0x01],
+            [0x07, 0x25, 0x00, 0x00, 0x00],
+            [0x07, 0x28, 0x01, 0x03, 0x01],
+            [0x07, 0x40, 0x1E, 0x00, 0x00],
+            [0x07, 0x02, 0xAA, 0x00, 0x00],
+            [0x07, 0x0C, 0xF0, 0x01, 0x00],
+            [0x7F, 0x01, 0x3C, 0x00, 0x00],
+        ] {
+            assert!(io.send(&packet(&bytes), false).is_err(), "{bytes:02x?}");
+        }
+        assert!(driver.send_blind(&mut io, ALL_ID, &color("#ff0000")).is_err());
+        assert!(hid.sent().is_empty());
+    }
+
+    #[test]
+    fn the_k95_rgb_takes_only_its_own_identification_and_opens_interface_1() {
+        for (hid, name) in [(mk2(0), "mk2-as-k95"), (k95([0x11, 0x1B], 0xC1, 0), "kind")] {
+            let task = start_k95(&hid, name);
+            let problem = task.info.problem.clone().unwrap();
+            assert!(problem.contains("not the K95 RGB (1b11)") || problem.contains("not a keyboard"), "{problem}");
+            assert!(task.info.layout.is_none() && task.info.firmware.is_none());
+        }
+        assert!(start_mk2(&k95([0x11, 0x1B], KIND_KEYBOARD, 0), "k95-as-mk2").info.problem.is_some());
+        let model = find(VENDOR, K95_RGB).unwrap();
         assert_eq!((model.interface, model.usage_page), (Some(1), Some(0xFFC2)));
         assert!(opened_on_linux(model));
     }

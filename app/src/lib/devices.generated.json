@@ -770,6 +770,11 @@
           "level": "experimental"
         },
         {
+          "name": "K95 RGB",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
           "name": "K55 RGB",
           "kind": "keyboard",
           "level": "experimental"

@@ -68,8 +68,10 @@ interface 0, and in software mode on interface 2 (OpenLinkHub): both stay closed
 control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
         }
         "k70-rgb-mk2" => {
-            r#"Corsair K70 RGB MK.2, a keyboard of the older protocol (read only, untested; facts from ckb-next and OpenRGB): its
-control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed."#
+            r#"Corsair K70 RGB MK.2 and K95 RGB, keyboards of the older protocol (read only; facts from ckb-next and OpenRGB):
+their control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays
+closed. For the K95 RGB (1b1c:1b11), only bcdDevice 0308 (firmware 3.08, verified in #645) is opened: earlier revisions
+(1.30 and 2.05) put a keyboard collection or an unverified 112-byte descriptor on interface 1."#
         }
         "scimitar-rgb" => {
             r#"Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only, SCIMITAR PRO RGB read only
@@ -206,6 +208,11 @@ fn rule(vendor_id: u16, product_id: u16, access: Access) -> Option<String> {
     let start =
         format!(r#"KERNEL=="hidraw*", ATTRS{{idVendor}}=="{vendor_id:04x}", ATTRS{{idProduct}}=="{product_id:04x}""#);
     Some(match access {
+        // On the K95 RGB (1b1c:1b11), firmware 1.30 carries typing on interface 1 and 2.05 has an unverified 112-byte
+        // descriptor there (corsair-protocol lsusb); only bcdDevice 0308 (issue #645) is verified as ffc2/0004 only.
+        Access::Interface(n) if (vendor_id, product_id) == (0x1B1C, 0x1B11) => {
+            format!(r#"{start}, ATTRS{{bcdDevice}}=="0308", ENV{{ID_USB_INTERFACE_NUM}}=="{n:02}", TAG+="uaccess""#)
+        }
         Access::Interface(n) => format!(r#"{start}, ENV{{ID_USB_INTERFACE_NUM}}=="{n:02}", TAG+="uaccess""#),
         Access::Whole => format!(r#"{start}, TAG+="uaccess""#),
         Access::ReceiverHidpp => {

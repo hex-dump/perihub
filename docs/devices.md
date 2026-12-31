@@ -490,25 +490,30 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 | K55 RGB | `1b1c:1b3d` | interface 1 |
 <!-- end generated -->
 
-### Corsair K70 RGB MK.2 (older protocol)
+### Corsair K70 RGB MK.2 and K95 RGB (older protocol)
 
-👁 Read-only: nobody has tried PeriHub on one yet ([issue #491](https://github.com/hex-dump/perihub/issues/491)).
-The K70 RGB MK.2 (`1b1c:1b49`) speaks the same older protocol as the K55 RGB, described in
+- **K70 RGB MK.2 (`1b1c:1b49`)**, ✅ Supported (read-only): confirmed on real hardware ([issue #599](https://github.com/hex-dump/perihub/issues/599), requested in [issue #491](https://github.com/hex-dump/perihub/issues/491)).
+- **K95 RGB (`1b1c:1b11`)**, 👁 Read-only: nobody has tried PeriHub on one yet ([issue #645](https://github.com/hex-dump/perihub/issues/645)). Distinct from the K95 non-RGB (`1b08`), K95 PLATINUM (`1b2d`) and K95 PLATINUM XT (`1b89`).
+
+Both speak the same older protocol as the K55 RGB, described in
 [protocols/corsair-legacy.md](protocols/corsair-legacy.md) from facts in
 [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)
-(GPL: no code was copied) and from the HID descriptor of the request.
+(GPL: no code was copied) and from the HID descriptors of the requests.
 
 - PeriHub reads the identification: firmware, bootloader, polling rate and physical layout. That is the only command it
   sends. Just after the keyboard is plugged in it may not answer for some seconds: the page says so and fills in by itself.
-- **Left out**: the lighting (per key), the polling rate, the profiles stored in the keyboard, key remapping and macros. Nobody has
-  confirmed a keyboard of this protocol yet, and the sources give no way to read any of them back; the reasons are in
-  the protocol page.
-- PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed; the udev rule lists it.
+- **Left out**: the lighting (per key), the polling rate, the profiles stored in the keyboard, key remapping and macros.
+  Nobody has confirmed a write command on a keyboard of this protocol yet, and the sources give no way to read any of
+  them back; the reasons are in the protocol page.
+- PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed. For the K95 RGB, the Linux
+  udev rule matches only `bcdDevice 0x0308` (firmware `3.08`, verified in #645): earlier firmware revisions (`1.30` and
+  `2.05`) put a keyboard collection or an unverified 112-byte descriptor on interface 1 and stay closed on Linux.
 
 <!-- generated: table k70-rgb-mk2 -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| K70 RGB MK.2 | `1b1c:1b49` | interface 1 |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| K95 RGB | `1b1c:1b11` | interface 1 | 👁 Read-only |
+| K70 RGB MK.2 | `1b1c:1b49` | interface 1 | ✅ Supported |
 <!-- end generated -->
 
 ### Corsair SCIMITAR RGB, HARPOON RGB and SCIMITAR PRO RGB (older protocol)
