@@ -7,7 +7,7 @@ import type {
   ReportDevice, SwLed, ControlsWanted, MouseControls, UnopenedMouse,
 } from "./api";
 import { blindText } from "./blind";
-import { controlName, effectName, english, kindName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
+import { controlName, effectName, english, kindName, logitechName, swLedKind, swLedMode, swLedModes, zoneName } from "./logitechFeatures";
 import { layoutReport } from "./keyboardLayout.svelte";
 import { corsairSize, logitechLayoutKey, logitechSize, peripheralSize } from "./keyboardColors";
 import { appFacts, type DeviceFacts, machineReport, machineReportBlock, VENDOR_BRANDS } from "./machineReport";
@@ -557,7 +557,7 @@ export function receiverTest(
     lines.push(`Paired device: ${notDescribed(receiver)}`);
   }
   return {
-    model: device?.name ? `Logitech ${device.name}` : receiver.name,
+    model: device?.name ? logitechName(device.name) : receiver.name,
     usbId: id,
     connection: receiver.name,
     report: lines.join("\n"),

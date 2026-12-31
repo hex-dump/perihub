@@ -13,6 +13,7 @@
     type UnsupportedReceiverDevice,
   } from "../lib/api";
   import { softSummary } from "../lib/macros";
+  import { logitechName } from "../lib/logitechFeatures";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { t } from "../lib/i18n/index.svelte";
   import { readOnly } from "../lib/readOnly.svelte";
@@ -240,7 +241,7 @@
       <p>
         <b>{t("devices.gkeys.ask.a", { name })}</b>{t("devices.gkeys.ask.b")}
       </p>
-      <NoWarranty device={`Logitech ${rawName}`} bind:accepted={understood} />
+      <NoWarranty device={logitechName(rawName)} bind:accepted={understood} />
       <div class="row end">
         <button onclick={() => ((waiting = null), (understood = false))}>{t("dialogs.cancel")}</button>
         <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>{t("devices.lights.continue")}</button>
