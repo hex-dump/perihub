@@ -38,6 +38,7 @@ The USB id and the issue number are checked for their shape, and are only passed
 
 import argparse
 import html
+import io
 import json
 import os
 import re
@@ -268,7 +269,17 @@ def commit_message(name: str, usb: str, issue: str, project: str, commit: str) -
 
 def run(cmd: list[str], cwd: Path, check=True, stdout=None) -> subprocess.CompletedProcess:
     print("+", " ".join(cmd), file=sys.stderr)
-    done = subprocess.run(cmd, cwd=cwd, text=True, stdout=stdout, stderr=None if stdout is None else subprocess.PIPE)
+    if stdout is None:
+        try:
+            sys.stderr.fileno()
+        except (AttributeError, io.UnsupportedOperation, ValueError):
+            done = subprocess.run(cmd, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if done.stdout:
+                sys.stderr.write(done.stdout)
+        else:
+            done = subprocess.run(cmd, cwd=cwd, text=True, stdout=sys.stderr)
+    else:
+        done = subprocess.run(cmd, cwd=cwd, text=True, stdout=stdout, stderr=subprocess.PIPE)
     if check and done.returncode:
         raise Fail(f"{' '.join(cmd[:3])} failed (exit {done.returncode})" + (f": {done.stderr.strip()[-300:]}" if done.stderr else ""))
     return done
