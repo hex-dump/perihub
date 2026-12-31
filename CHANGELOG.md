@@ -4,7 +4,9 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
-## Unreleased
+## 0.21.0 — 2027-01-01
+
+Happy 2027! PeriHub now opens on your devices, with a new top bar, app profiles and a mouse profile lock. Search, drag or right-click to assign mouse buttons, and preview game lighting colours on screen. Special thanks to @poncho-ajmv for the redesign and to everyone who tested hardware and reported issues.
 
 ### New devices
 - **Logitech PRO X2 SUPERSTRIKE, read-only** ([#616](https://github.com/hex-dump/perihub/issues/616)): a tester's report showed the PRO X2 SUPERSTRIKE (wireless id `40bd` behind a `c54d` receiver, cable id `c0a8` reported in `0x0003`, not yet tested on a cable or on Linux) as an unknown device, so PeriHub listed its features but could not read its active DPI, polling rate in use, or onboard profile sectors. It is now a known model, kept strictly read-only because it reports **profile format 8** (16 sectors of 255 bytes, 5 profiles, 1 factory, 5 buttons), whose layout is not documented yet. PeriHub reads its `0x2202` DPI (100 to 44000, 957 values, both axes) and active DPI, `0x8061` polling rates (125 to 8000 Hz through the receiver) and active rate, battery (`0x1004`), and records profile 1 and factory profile 1 read-only for the next test report. Saving and onboard mode switching stay off. The report is kept as the replay test `logitech-pro-x2-superstrike-receiver.json`.
