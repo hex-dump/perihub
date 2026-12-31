@@ -93,7 +93,6 @@
     {#if compact}
       <button
         type="button"
-        class="primary"
         disabled={!version}
         aria-expanded={open}
         onpointerenter={loadWrites}

@@ -27,7 +27,7 @@ export function kindName(kind: number | null, tx: Tx = t): string {
   return key ? tx(key) : tx("devices.kind.type", { n: kind });
 }
 
-/** The sidebar icon: keyboards and numpads as keyboards, everything else as a mouse. */
+/** The icon in the list of devices: keyboards and numpads as keyboards, everything else as a mouse. */
 export function kindIcon(kind: number | null): "keyboard" | "mouse" {
   return kind === 0 || kind === 2 ? "keyboard" : "mouse";
 }

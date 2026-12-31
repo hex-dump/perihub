@@ -75,11 +75,23 @@ export interface AppRule {
   lighting: string | null;
   /** Mouse onboard profile to activate, or null to keep it as it is. */
   mouse_profile: number | null;
+  /** What the user calls it, and the kind it is listed under, when changed or added by hand. */
+  name?: string;
+  kind?: AppKind;
+  /** Windows: the program's file and the game's folder. Any program in the folder is the game. */
+  path?: string;
+  folder?: string;
 }
+
+export type AppKind = "game" | "office" | "design" | "code" | "internet" | "other";
 
 export interface AppProfiles {
   enabled: boolean;
   rules: AppRule[];
+  /** Mouse profile while no rule matches, or null to go back to the one it had. */
+  other_mouse_profile?: number | null;
+  /** The app whose mouse profile stays on whatever is in focus, even with `enabled` off. */
+  pinned?: string | null;
 }
 
 export type FocusSupport =
@@ -98,9 +110,11 @@ export interface ProfilesInfo {
   profiles: AppProfiles;
   /** Names of the saved lightings. */
   presets: string[];
+  /** When each rule last gave the mouse its profile since PeriHub started, by its app in lowercase. */
+  activated?: Record<string, number>;
+  /** The apps with an icon the user chose, in lowercase. */
+  custom_icons?: string[];
 }
-
-export type AppKind = "game" | "office" | "design" | "code" | "internet" | "other";
 
 export interface InstalledGame {
   name: string;
@@ -115,6 +129,8 @@ export interface InstalledGame {
   kind: AppKind;
   /** The program's file, when it is known: two programs may share the name in `app`. */
   exe: string | null;
+  /** The game's folder, when it is known. */
+  folder: string | null;
 }
 
 export type GsiGame = "cs2" | "dota2";
@@ -1601,6 +1617,8 @@ export const api = {
   mouseLiveLogoRgb: () => invoke<Rgb | null>("mouse_live_logo_rgb"),
   saveProfile: (number: number, settings: ProfileSettings) =>
     invoke<MouseState>("mouse_save_profile", { number, settings }),
+  /** What a profile is from the factory: only read. */
+  factorySettings: (number: number) => invoke<ProfileSettings>("mouse_factory_settings", { number }),
   restoreFactory: (number: number) =>
     invoke<MouseState>("mouse_restore_factory", { number }),
   mouseBackups: () => invoke<BackupEntry[]>("mouse_backups"),
@@ -1677,8 +1695,19 @@ export const api = {
   profiles: () => invoke<ProfilesInfo>("profiles_get"),
   setProfiles: (profiles: AppProfiles) =>
     invoke<void>("profiles_set", { profiles }),
-  /** Games installed through Steam, the Epic Games Launcher, Lutris and Heroic (reads their files only). */
-  installedApps: () => invoke<InstalledGame[]>("apps_installed"),
+  /** The games and, on Windows, the other programs installed here and those in these folders, or files (reads
+   * files and the registry only). */
+  installedApps: (folders: string[]) => invoke<InstalledGame[]>("apps_installed", { folders }),
+  /** Windows: the name and file of programs seen in focus; one never seen is left out. */
+  appsSeen: (apps: string[]) => invoke<InstalledGame[]>("apps_seen", { apps }),
+  /** Asks for a folder to look for programs in; null if nothing was chosen. */
+  chooseFolder: () => invoke<string | null>("app_choose_folder"),
+  /** Windows: asks for a program's file, first in the folder of `beside`; null if nothing was chosen. */
+  chooseApp: (beside?: string | null) => invoke<InstalledGame | null>("app_choose", { beside }),
+  /** Windows: the programs with a window open now. */
+  openApps: () => invoke<InstalledGame[]>("apps_open"),
+  /** Gives an app a picture (a PNG of 256 by 256 in base64) as its icon in PeriHub, or its own back with null. */
+  setAppIcon: (app: string, picture: string | null) => invoke<void>("app_set_icon", { app, picture }),
   /** The icon of each of these apps as a data: address; an app without one is left out. */
   appIcons: (apps: string[]) => invoke<Record<string, string>>("app_icons", { apps }),
   /** Runs the step a "setup" FocusSupport offers; resolves with what to tell the user. */

@@ -196,12 +196,10 @@
   <fieldset class="guard" disabled={readOnly.on}>
   <div class="kinds">
     {#each KINDS as k (k.kind)}
-      <button class="kind" class:active={kind === k.kind} onclick={() => (kind = k.kind)}>
-        <strong>{t(k.label)}</strong>
-        <span class="small muted">{t(k.hint)}</span>
-      </button>
+      <button class="kind" class:active={kind === k.kind} aria-pressed={kind === k.kind} title={t(k.hint)} onclick={() => (kind = k.kind)}>{t(k.label)}</button>
     {/each}
   </div>
+  {#each KINDS.filter((k) => k.kind === kind) as k (k.kind)}<p class="muted small">{t(k.hint)}</p>{/each}
 
   <section class="section">
     {#if usesZones}
@@ -283,8 +281,9 @@
       <h2>{t("devices.lighting.saved")}</h2>
       <span class="muted small">{t("devices.lighting.usedBy")}</span>
     </div>
-    <p class="muted small">{t("devices.lighting.savedNote")}</p>
-    {#if saved.length}
+    {#if !saved.length}
+      <p class="muted small">{t("devices.lighting.savedNote")}</p>
+    {:else}
       <div class="row wrap">
         {#each saved as preset (preset.name)}
           <span class="chip">
@@ -328,7 +327,6 @@
   }
 
   .mono {
-    font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace;
     font-variant-numeric: tabular-nums;
   }
 
@@ -354,26 +352,20 @@
 
   .kinds {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
+    gap: 6px;
   }
 
   .kind {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-    padding: 10px 12px;
+    padding: 9px 6px;
     background: var(--panel);
     border: 1px solid var(--line);
-    text-align: left;
   }
 
   .kind.active,
   .kind.active:hover:not(:disabled) {
     border-color: var(--accent);
-    background: var(--panel-2);
-    box-shadow: inset 0 0 0 1px var(--accent);
+    background: var(--selection);
   }
 
   .zones {
