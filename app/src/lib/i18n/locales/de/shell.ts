@@ -161,4 +161,13 @@ export default {
   "shell.error.autostartPolicyOn": "Eine Richtlinie dieses Computers startet PeriHub bei der Anmeldung.",
   "shell.error.autostartFailed": "Die Autostart-Aufgabe konnte nicht geändert werden.",
   "shell.error.autostartState": "Windows hat es ausgeschaltet gelassen (Zustand {state}).",
+  "shell.newYear.title": "Frohes neues Jahr!",
+  "shell.newYear.thanks": "Bevor du das Update erkundest, wollte ich einfach kurz Danke sagen. Und ein besonderer Dank geht an {author} für den neuen Look von PeriHub.",
+  "shell.newYear.personal": "Was mir an diesem Projekt am meisten gefällt? Wenn mir jemand schreibt, dass seine Maus endlich funktioniert. Ich bin 19, studiere Informatik und kümmere mich zwischen den Vorlesungen um PeriHub. Solche Nachrichten halten mich am Laufen.",
+  "shell.newYear.ask": "Wenn PeriHub auch bei dir ein Problem gelöst hat, freue ich mich riesig über einen Kaffee. Und wenn du mir einfach schreiben willst, wie es bei dir läuft, freue ich mich genauso.",
+  "shell.newYear.free": "PeriHub bleibt immer kostenlos und Open Source.",
+  "shell.newYear.role": "Ich wünsche dir ein wunderbares 2027,",
+  "shell.newYear.continue": "Weiter",
+  "shell.newYear.support": "Spendier mir einen Kaffee",
+  "shell.newYear.star": "Stern auf GitHub",
 } as Record<string, string>;

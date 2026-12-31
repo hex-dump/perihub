@@ -161,4 +161,13 @@ export default {
   "shell.error.autostartPolicyOn": "Bu bilgisayarın bir ilkesi PeriHub'ı oturum açılışında başlatır.",
   "shell.error.autostartFailed": "Başlangıç görevi değiştirilemedi.",
   "shell.error.autostartState": "Windows onu kapalı bıraktı (durum {state}).",
+  "shell.newYear.title": "Mutlu Yıllar!",
+  "shell.newYear.thanks": "Güncellemeyi keşfetmeden önce sadece teşekkür etmek istedim. PeriHub'a yeni görünümünü kazandıran {author} için de ayrı bir teşekkür.",
+  "shell.newYear.personal": "Bu projenin en sevdiğim yanı ne mi? Faresi sonunda çalışan birinden mesaj almak. 19 yaşındayım, bilgisayar bilimi okuyorum ve ders aralarında PeriHub ile ilgileniyorum. O mesajlar bana devam etme gücü veriyor.",
+  "shell.newYear.ask": "PeriHub senin de bir sorununu çözdüyse bir kahve beni çok mutlu eder. Sadece sende nasıl çalıştığını yazmak istersen onu da duymayı çok isterim.",
+  "shell.newYear.free": "PeriHub her zaman ücretsiz ve açık kaynaklı olacak.",
+  "shell.newYear.role": "Harika bir 2027 geçirmen dileğiyle,",
+  "shell.newYear.continue": "Devam et",
+  "shell.newYear.support": "Bana bir kahve ısmarlayın",
+  "shell.newYear.star": "GitHub'da yıldızlayın",
 } as Record<string, string>;

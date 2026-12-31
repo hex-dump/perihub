@@ -47,8 +47,14 @@
   import Menu from "./components/Menu.svelte";
   import Community from "./components/Community.svelte";
   import WhatsNewDialog from "./components/WhatsNewDialog.svelte";
+  import NewYearLetter from "./components/NewYearLetter.svelte";
   import type { ReleaseNotes } from "./lib/changelog";
-  import { notesToShow } from "./lib/whatsNew";
+  import {
+    commitStartupDialog,
+    isNonStoreInstall,
+    needsStoreCheckForNewYearLetter,
+    peekStartupDialog,
+  } from "./lib/whatsNew";
   import { getVersion } from "@tauri-apps/api/app";
   import { type Unconfirmed, markPrompted, nextToPrompt, unconfirmedDevices } from "./lib/confirmPrompt";
   import type { MissingStep } from "./lib/testHistory";
@@ -353,6 +359,8 @@
     api.setLanguage(currentLanguage()).catch(() => {});
   });
 
+  /** The one-time New Year 2027 letter replacing automatic What's New on update to 0.21.0. */
+  let newYearLetter = $state(false);
   /** The release notes of a version that just replaced another, until the dialog is closed. */
   let whatsNew = $state<ReleaseNotes | null>(null);
 
@@ -362,8 +370,88 @@
     updates.installed = null;
   }
 
+  function closeNewYearLetter() {
+    newYearLetter = false;
+    updates.installed = null;
+  }
+
   onMount(() => {
-    getVersion().then((v) => (whatsNew = notesToShow(v)), () => {});
+    let disposed = false;
+    let stopStartupWait: (() => void) | null = null;
+
+    const hasBlockingDialog = () =>
+      !!leaving ||
+      !!whatsNew ||
+      newYearLetter ||
+      !!document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]');
+
+    const canShowStartupDialog = () =>
+      !disposed &&
+      document.visibilityState === "visible" &&
+      !document.hidden &&
+      document.hasFocus() &&
+      !hasBlockingDialog();
+
+    function scheduleStartupDialog(version: string, nonStore: boolean) {
+      if (disposed) return;
+
+      const present = () => {
+        if (!canShowStartupDialog()) return false;
+        stopStartupWait?.();
+        stopStartupWait = null;
+        const dialog = commitStartupDialog(version, { nonStore });
+        if (dialog.kind === "newYearLetter") {
+          whatsNew = null;
+          newYearLetter = true;
+        } else if (dialog.kind === "whatsNew") {
+          newYearLetter = false;
+          whatsNew = dialog.notes;
+        }
+        return true;
+      };
+
+      if (peekStartupDialog(version, { nonStore }).kind === "none") {
+        commitStartupDialog(version, { nonStore });
+        return;
+      }
+
+      if (present()) return;
+
+      const onReady = () => {
+        present();
+      };
+      document.addEventListener("visibilitychange", onReady);
+      window.addEventListener("focus", onReady);
+      const observer = typeof MutationObserver !== "undefined" ? new MutationObserver(onReady) : null;
+      observer?.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["role", "open", "aria-modal"],
+      });
+      stopStartupWait = () => {
+        document.removeEventListener("visibilitychange", onReady);
+        window.removeEventListener("focus", onReady);
+        observer?.disconnect();
+      };
+    }
+
+    void getVersion()
+      .then(async (version) => {
+        if (disposed) return;
+        let nonStore = false;
+        if (needsStoreCheckForNewYearLetter(version)) {
+          try {
+            const settings = await api.appSettings();
+            nonStore = isNonStoreInstall(settings);
+          } catch {
+            nonStore = false;
+          }
+        }
+        if (disposed) return;
+        scheduleStartupDialog(version, nonStore);
+      })
+      .catch(() => {});
     api.status().then(received);
     api.configProblem().then((p) => (configProblem = p), () => {});
     api.usbRecordInfo().then((i) => (usbLeftover = i.leftover), () => {});
@@ -395,6 +483,9 @@
     const unlisten = api.onStatus(received);
     const stopReadOnly = followReadOnly();
     return () => {
+      disposed = true;
+      stopStartupWait?.();
+      stopStartupWait = null;
       stopReadOnly();
       unlistenUpdate.then((fn) => fn());
       unlistenProgress.then((fn) => fn());
@@ -542,7 +633,7 @@
         {@const found = openNotice()!}
         <UpdateNotice info={found} ondismiss={() => dismissNotice(found.version)} />
       {/if}
-      {#if updates.installed && !whatsNew}
+      {#if updates.installed && !whatsNew && !newYearLetter}
         <div class="notice ok row updated">
           <span>{t("shell.updated", { version: updates.installed })}</span>
           <button class="tiny" onclick={() => (updates.installed = null)}>{t("shell.close")}</button>
@@ -665,7 +756,9 @@
   <LeaveDialog onstay={() => (leaving = null)} onleave={leave} />
 {/if}
 
-{#if whatsNew}
+{#if newYearLetter}
+  <NewYearLetter onclose={closeNewYearLetter} />
+{:else if whatsNew}
   <WhatsNewDialog notes={whatsNew} onclose={closeWhatsNew} />
 {/if}
 

@@ -161,4 +161,13 @@ export default {
   "shell.error.autostartPolicyOn": "A policy of this computer starts PeriHub at sign-in.",
   "shell.error.autostartFailed": "The startup task could not be changed.",
   "shell.error.autostartState": "Windows left it off (state {state}).",
+  "shell.newYear.title": "Happy New Year!",
+  "shell.newYear.thanks": "Before you explore the update, I just wanted to say thank you. And a special thanks to {author} for giving PeriHub its new look.",
+  "shell.newYear.personal": "My favourite part of this project? Hearing back from someone whose mouse finally works. I’m 19 and studying computer science, and I look after PeriHub between classes. Those messages keep me going.",
+  "shell.newYear.ask": "If PeriHub solved a problem for you too, I’d love a coffee. And if you just want to tell me how it’s working for you, I’d love to hear that too.",
+  "shell.newYear.free": "PeriHub will always be free and open source.",
+  "shell.newYear.role": "Wishing you a wonderful 2027,",
+  "shell.newYear.continue": "Continue",
+  "shell.newYear.support": "Buy me a coffee",
+  "shell.newYear.star": "Star on GitHub",
 } as const;
