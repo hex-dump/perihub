@@ -326,12 +326,23 @@ def site_root_to_relative(from_rel_path: str, target_site_root: str) -> str:
     return rel
 
 
+def _canonical_destination_url(target_site_root: str, base_url: str = BASE_URL) -> str:
+    """Build an absolute canonical URL for a redirect destination (no fragment, index.html -> dir)."""
+    root = base_url.rstrip("/")
+    target_path = target_site_root.split("#", 1)[0].lstrip("/")
+    if not target_path or target_path == "index.html":
+        return f"{root}/"
+    if target_path.endswith("/index.html"):
+        return f"{root}/{target_path[:-len('index.html')]}"
+    return f"{root}/{target_path}"
+
+
 def render_redirect_html(
     old_rel_path: str, target_site_root: str, base_url: str = BASE_URL
 ) -> str:
     """Render a GitHub Pages compatible HTML redirect stub (also works on local preview)."""
     rel_target = site_root_to_relative(old_rel_path, target_site_root)
-    canonical_url = f"{base_url.rstrip('/')}/{target_site_root}"
+    canonical_url = _canonical_destination_url(target_site_root, base_url=base_url)
     rel_escaped = html.escape(rel_target, quote=True)
     canonical_escaped = html.escape(canonical_url, quote=True)
     js_target = json.dumps(rel_target)
@@ -359,7 +370,6 @@ def render_redirect_html(
         '<html lang="en">\n'
         "<head>\n"
         '  <meta charset="UTF-8">\n'
-        '  <meta name="robots" content="noindex, follow">\n'
         "  <title>Page moved | PeriHub</title>\n"
         f'  <link rel="canonical" href="{canonical_escaped}">\n'
         f'  <meta http-equiv="refresh" content="0; url={rel_escaped}">\n'

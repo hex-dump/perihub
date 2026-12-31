@@ -56,14 +56,18 @@ jobs:
           node-version: 26
       - name: Website JS tests
         run: node --test tools/test_site_js.mjs
+      - name: Install the WebP encoder
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp
       - name: Build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --depth=1 origin assets
           git archive FETCH_HEAD screenshots social-preview.png | tar -x -C docs
-          gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets > "$RUNNER_TEMP/release.json"
-          python3 site/build.py "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/_site"
+          gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets,publishedAt > "$RUNNER_TEMP/release.json"
+          PERIHUB_REQUIRE_WEBP=1 python3 site/essential/publish.py "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/_site"
+      - name: Verify built website
+        run: python3 tools/test_essential.py "$RUNNER_TEMP/_site"
 
   # Svelte/TypeScript checks, Vitest and the Vite build: the same on every system, so once, on Linux, beside the
   # Rust jobs.
