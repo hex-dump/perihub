@@ -192,7 +192,8 @@ pub const MODELS: &[CorsairModel] = &[
     keyboard(0x1BC7, "K60 RGB PRO TKL", 64, 123),
     keyboard(0x1BED, "K60 RGB PRO TKL", 64, 123),
     keyboard(0x2B10, "K65 PLUS WIRELESS", 64, 123),
-    keyboard(0x2B11, "K65 PLUS WIRELESS", 64, 123),
+    // Resource 0x01 returned ok but showed no colour in issue #626; OpenLinkHub and OpenRGB MR 3216 both write 0x22.
+    interleaved(0x2B11, "K65 PLUS WIRELESS", 64, 123),
     keyboard(0x2B23, "K65 PLUS WIRELESS", 64, 123),
     keyboard(0x1BD7, "K65 PRO MINI", 128, 130),
     keyboard(0x1BAF, "K65 RGB MINI", 1024, 124),

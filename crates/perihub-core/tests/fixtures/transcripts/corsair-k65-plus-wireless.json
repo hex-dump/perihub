@@ -1,0 +1,72 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "2b11",
+    "name": "Corsair K65 PLUS WIRELESS"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.20.0 on linux x86_64",
+  "source": "issue #626: the test report of a Corsair K65 PLUS WIRELESS on USB (PeriHub 0.20.0 on linux x86_64)",
+  "notes": [
+    "Real Corsair K65 PLUS WIRELESS (1b1c:2b11, 64-byte Bragi packets) on USB cable, firmware 5.26.154, mode 1, 1000 Hz, German ISO layout (property 0x41 = 2), 123 LEDs. The tester confirmed the model name and polling rate (not sure about the firmware).",
+    "In PeriHub 0.20.0, opening resource 0x01 and sending 7 planar lighting writes (369 bytes) all returned ok (11 writes sent total), yet write_roundtrip failed (tester saw no colour change) and restored passed. Switched 1b1c:2b11 to resource 0x22 (interleaved) after checking OpenLinkHub (4bf0a06) and OpenRGB MR 3216 (f7021c65)."
+  ],
+  "expect": {
+    "dpi": null,
+    "firmware": "5.26.154",
+    "kind": "keyboard",
+    "leds": 123,
+    "lighting": null,
+    "mode": 1,
+    "model": "K65 PLUS WIRELESS",
+    "polling_hz": 1000,
+    "product_id": 11025,
+    "read_errors": [],
+    "receiver": null
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "00 08 02 13",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 05 1a 9a",
+      "len": 64
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 03",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01",
+      "len": 64
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 01",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 04",
+      "len": 64
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 41",
+      "len": 65
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 02",
+      "len": 64
+    }
+  ]
+}
