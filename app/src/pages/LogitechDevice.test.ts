@@ -144,7 +144,7 @@ describe("a Logitech keyboard's lighting", () => {
     await open({ device: usb, receiver: { ...receiver, product_id, direct: true, reachable: false, open_slots: [], unsupported: [usb] } });
     expect(screen.getByText(/only shows information from the system/)).toBeTruthy();
     expect(screen.getByText(/protect what you type/)).toBeTruthy();
-    // The heading and the notice say what the sidebar says, not "Read-only": PeriHub reads nothing from it.
+    // The heading and the notice say what the list of devices says, not "Read-only": PeriHub reads nothing from it.
     expect(screen.getByText("Not opened (typing)")).toBeTruthy();
     expect(screen.getByText("Not opened:")).toBeTruthy();
     expect(screen.queryByText(/^Read-only/)).toBeNull();

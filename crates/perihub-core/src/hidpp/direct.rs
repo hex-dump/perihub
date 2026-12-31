@@ -318,7 +318,7 @@ pub const DIRECT: &[DirectModel] = &[
 /// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
 /// collections share interface 1, and so one hidraw node, with a keyboard collection that carries what is typed.
 /// On Linux they are listed here as closed devices (nothing is read, the node is never opened), so that the
-/// sidebar shows them and says why; elsewhere the driver opens them.
+/// list of devices shows them and says why; elsewhere the driver opens them.
 const CLOSED_ON_LINUX: &[DirectModel] = &[
     // Issue #40: interface 0 and 1 both have a keyboard collection; interface 1 also has the consumer keys and the
     // HID++ collections ff43/0602 and ff43/0604.
@@ -1000,7 +1000,7 @@ mod tests {
         // does not open it, it is listed as a closed device.
         assert_eq!(find(0xC339).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
         assert_eq!(find(0xC336).is_some(), cfg!(target_os = "linux"));
-        // Every one of them is a model of a driver that is not opened on Linux, or the sidebar would show it twice.
+        // Every one of them is a model of a driver that is not opened on Linux, or the list of devices would show it twice.
         for m in CLOSED_ON_LINUX {
             let model = crate::peripheral::find(LOGITECH, m.product_id).expect("has a driver");
             assert!(!crate::peripheral::opened_on_linux(model), "{}", m.name);

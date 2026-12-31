@@ -12,7 +12,7 @@ function dismissedVersion(): string | null {
   }
 }
 
-/** Update state, shared by the sidebar and the settings page. */
+/** Update state, shared by the bar and the settings page. */
 export const updates = $state({
   available: null as UpdateInfo | null,
   checking: false,

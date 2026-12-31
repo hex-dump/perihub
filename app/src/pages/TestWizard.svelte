@@ -136,7 +136,7 @@
   );
   const deviceName = $derived(probed?.candidate.name ?? picked?.name ?? t("settings.wizard.theDevice"));
   /** A USB device PeriHub does not know: its request can carry a recording of the official software. Here
-   * and not only on the Send a report page, which the sidebar shows only when no known device is there. */
+   * and not only on the Send a report page, which Devices shows only when no known device is there. */
   const unknownDevice = $derived(picked?.target.type === "unknown" && picked.target.device.bus === "USB" ? picked.target.device : null);
   const hasRecord = $derived(Boolean(unknownDevice && recorder));
   const hasQuestions = $derived(qs.length > 0);
@@ -778,6 +778,8 @@
 {/if}
 
 <style>
+  .card { max-width: 860px; }
+
   .steps {
     display: flex;
     flex-wrap: nowrap;
@@ -864,6 +866,7 @@
   }
 
   .device {
+    padding: 10px 16px;
     gap: 12px;
     text-align: left;
     width: 100%;

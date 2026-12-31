@@ -71,7 +71,7 @@ fn print_json(value: &impl serde::Serialize) -> Result<()> {
 /// Prints the app in focus every time it changes (does not use the devices).
 fn watch_focus(seconds: u64) -> Result<()> {
     println!("{:?}", perihub_core::focus::support());
-    if !perihub_core::focus::watch(|app| println!("{}", app.as_deref().unwrap_or("(none)"))) {
+    if !perihub_core::focus::watch(|focus| println!("{}", focus.map_or("(none)".into(), |f| f.app))) {
         return Err(invalid("focus detection is not available here"));
     }
     std::thread::sleep(Duration::from_secs(seconds));

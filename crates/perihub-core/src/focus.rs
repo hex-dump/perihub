@@ -55,9 +55,35 @@ pub fn support() -> FocusSupport {
     FocusSupport::Supported { desktop: if cfg!(windows) { "Windows" } else { "Hyprland" } }
 }
 
-/// Starts watching in the background. `on_change` gets the focused app's identifier, in lowercase:
-/// the window class on Linux, the executable name on Windows. Returns `false` if not supported.
-pub fn watch(on_change: impl FnMut(Option<String>) + Send + 'static) -> bool {
+/// The app in focus.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Focus {
+    /// Its identifier, in lowercase: the window class on Linux, the executable name on Windows.
+    pub app: String,
+    /// Windows: where its program is, because two may share a file name. Only to match the folder of a rule: never
+    /// logged nor given to the interface.
+    pub(crate) path: Option<String>,
+}
+
+impl Focus {
+    /// The program at this Windows path.
+    #[cfg(any(windows, test))]
+    pub(crate) fn at(path: &str) -> Self {
+        let path = crate::apps::plain(path);
+        Self { app: path.rsplit('\\').next().unwrap_or_default().to_string(), path: Some(path) }
+    }
+}
+
+impl From<String> for Focus {
+    fn from(app: String) -> Self {
+        Self { app, path: None }
+    }
+}
+
+/// Starts watching in the background. `on_change` gets the app in focus. Returns `false` if not supported.
+pub fn watch(#[allow(unused_mut)] mut on_change: impl FnMut(Option<Focus>) + Send + 'static) -> bool {
+    #[cfg(target_os = "linux")]
+    let on_change = move |app: Option<String>| on_change(app.map(Focus::from));
     #[cfg(target_os = "linux")]
     let run: Box<dyn FnOnce() + Send> = if let Some(dir) = hyprland::socket_dir() {
         Box::new(move || hyprland::run(dir, on_change))
@@ -72,6 +98,9 @@ pub fn watch(on_change: impl FnMut(Option<String>) + Send + 'static) -> bool {
     let run = move || windows::run(on_change);
     thread::Builder::new().name("perihub-focus".into()).spawn(run).is_ok()
 }
+
+#[cfg(windows)]
+pub use windows::open_programs;
 
 /// Undoes what watching left on the desktop (the KWin script), when PeriHub quits. Nothing to undo
 /// elsewhere: GNOME's extension stays installed, it is the user's.
@@ -169,20 +198,25 @@ mod windows {
     use std::thread;
     use std::time::Duration;
 
-    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::Foundation::{CloseHandle, HWND};
     use windows_sys::Win32::System::Threading::{
         OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GW_OWNER, GetForegroundWindow, GetWindow, GetWindowTextLengthW, GetWindowThreadProcessId,
+        IsWindowVisible,
+    };
+    use windows_sys::core::BOOL;
+
+    use super::Focus;
 
     const POLL: Duration = Duration::from_millis(500);
 
-    /// File name of the foreground window's executable, e.g. `cs2.exe`.
-    fn foreground_exe() -> Option<String> {
+    /// The program of a window.
+    fn program_of(window: HWND) -> Option<String> {
         // SAFETY: plain Win32 calls; the buffer and its length are passed together and the
         // process handle is closed before returning.
         unsafe {
-            let window = GetForegroundWindow();
             if window.is_null() {
                 return None;
             }
@@ -203,14 +237,45 @@ mod windows {
             if ok == 0 {
                 return None;
             }
-            let path = String::from_utf16_lossy(&path[..len as usize]);
-            let app = path.rsplit('\\').next()?.to_lowercase();
-            crate::app_icons::saw(&app, &path);
-            Some(app)
+            Some(String::from_utf16_lossy(&path[..len as usize]))
         }
     }
 
-    pub fn run(mut on_change: impl FnMut(Option<String>)) {
+    /// The foreground window's executable, e.g. `cs2.exe`.
+    fn foreground_exe() -> Option<Focus> {
+        // SAFETY: a call without arguments.
+        let path = program_of(unsafe { GetForegroundWindow() })?;
+        let focus = Focus::at(&path);
+        crate::app_icons::saw(&focus.app, &path);
+        Some(focus)
+    }
+
+    /// The files of the programs with a window open now, except those of Windows itself, from the one used last.
+    pub fn open_programs() -> Vec<String> {
+        unsafe extern "system" fn each(window: HWND, out: isize) -> BOOL {
+            // SAFETY: `out` is the list below, alive during the call; the window is only asked about.
+            unsafe {
+                let shown = IsWindowVisible(window) != 0 && GetWindowTextLengthW(window) > 0;
+                if shown && GetWindow(window, GW_OWNER).is_null() {
+                    (*(out as *mut Vec<HWND>)).push(window);
+                }
+            }
+            1
+        }
+        let mut windows: Vec<HWND> = Vec::new();
+        // SAFETY: the callback is only used during the call.
+        unsafe { EnumWindows(Some(each), &raw mut windows as isize) };
+        let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        let mut programs: Vec<String> = Vec::new();
+        for path in windows.into_iter().filter_map(program_of) {
+            if !crate::apps::inside(&path, &system) && !programs.contains(&path) {
+                programs.push(path);
+            }
+        }
+        programs
+    }
+
+    pub fn run(mut on_change: impl FnMut(Option<Focus>)) {
         let mut last = None;
         loop {
             let app = foreground_exe();

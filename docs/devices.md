@@ -15,7 +15,7 @@ to any other device it does not recognize.
 | **Depends on the memory format** | PeriHub checks the format reported by the mouse to determine its support level. |
 | **Recognized** | PeriHub identifies the device without sending commands. |
 
-Use **Test my device** in the sidebar to review readings and submit a report to GitHub. You can skip the optional save test. For Logitech mice with onboard profiles the
+Use **Test my device** under **Tools** to review readings and submit a report to GitHub. You can skip the optional save test. For Logitech mice with onboard profiles the
 level follows the memory format the mouse reports, so one report moves up every mouse that uses
 the same format.
 
@@ -143,7 +143,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   PeriHub sends `0x8071` reads only. A save leaves the profile's lighting as it is.
 - **The Logi Bolt receiver** (`046d:c548`) and **the Unifying receivers** (`046d:c52b`, `c532`)
   are recognized. Every device paired with them that answers, mouse or keyboard, gets a page of
-  its own in the sidebar, built from the HID++ features it reports: what kind of device it is, what
+  its own under **Devices**, built from the HID++ features it reports: what kind of device it is, what
   it can do (battery, DPI, SmartShift wheel, programmable buttons…), its battery and DPI as they
   are now, the DPI and polling rates it accepts, and a test report.
   - 🧪 **DPI**, on a device that has adjustable DPI (HID++ 0x2201) and no onboard profiles (with
@@ -993,7 +993,7 @@ described in [protocols/logitech-g213.md](protocols/logitech-g213.md).
 - The G213 has no per-key colours, and PeriHub changes nothing else on it.
 - Its HID++ collection (usage page `ff43`) is on interface 1 with two keyboard collections. Windows gives each collection a path of
   its own, and PeriHub opens only the vendor one. On Linux they share one node that also carries what is typed, so PeriHub does not
-  open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as **Not opened (typing)**.
+  open the keyboard there, and the udev rule does not list it. It is still listed under **Devices**, as **Not opened (typing)**.
 
 <!-- generated: table g213 -->
 | Keyboard | USB ID | Opened on Linux |
@@ -1034,7 +1034,7 @@ changed, and wait for the next test.
   ([issue #365](https://github.com/hex-dump/perihub/issues/365)) or `PRO League of Legends` (#393) is shown by that name.
 - Its HID++ collections (usage page `ff43`) are on interface 1 with two keyboard collections. Windows gives each collection a
   path of its own, and PeriHub opens only the two vendor ones. On Linux they share one node that also carries what is typed,
-  so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as
+  so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed under **Devices**, as
   **Not opened (typing)**, with a page that says why and a test report with its collections and report descriptors.
 
 - **G910 Orion Spectrum** (`046d:c335`, [issue #374](https://github.com/hex-dump/perihub/issues/374)): 🧪 experimental, on

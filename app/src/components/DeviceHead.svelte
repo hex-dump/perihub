@@ -2,6 +2,7 @@
   // The top of a device's page, the same as on the pages of supported devices: the name (with the state as a chip),
   // a line under it, and on the right what the device reports now.
   import { t } from "../lib/i18n/index.svelte";
+  import Back from "./Back.svelte";
   import Status from "./Status.svelte";
   import type { StatusKind } from "../lib/status";
 
@@ -16,6 +17,7 @@
 </script>
 
 <header class="page-head device-head">
+  <Back />
   <div class="col tight grow">
     <div class="row title">
       <h1>{title}</h1>

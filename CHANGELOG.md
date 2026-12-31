@@ -11,10 +11,18 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 - Corsair SCIMITAR RGB ELITE confirmed on real hardware by a tester ([#375](https://github.com/hex-dump/perihub/issues/375)): now supported.
 - **EVision MageGee MK-AXE (`320f:50c4`), read-only, on Windows only** ([#632](https://github.com/hex-dump/perihub/issues/632)): its Windows HID descriptors match the EVision keyboards PeriHub already reads (interface 1, usage page `ff1c`, usage `0092`, report id `04`, 64 bytes in and out), so it is added read-only with the same layout 1 reads (`evision.rs`). On Linux it stays closed because interface 1 also carries a keyboard collection (`0001/0006`). Nobody has tried it with PeriHub yet: **Test my device** sends a report that moves it up.
 
+### Added
+- **App profiles are now a page of apps**: click an app or game to give it a mouse profile of its own, and **Set up** opens that profile on the mouse page. A profile can be used in several apps, or kept on. You can change an app's name, category, program and icon, scan a folder for more, and take apps off the list. On Windows a game is recognized by its folder, whatever its program is called.
+- **A bar at the top instead of the sidebar**: PeriHub opens on your devices, each with its drawing, state and battery. The mouse page shows one section at a time (buttons, DPI, lighting and memory), with DPI levels dragged along a scale and the profiles by app at the top. Test my device and the mouse tester are under Tools.
+- **Settings and the mouse tester show one section at a time**, and the notice that another program is running is one line that opens with a click.
+- **Functions of the mouse buttons in tabs**: Commands, Keys, Macros and System, with a search over all of them and the button (G1, G2…) that has each one already. A key or combination is assigned by pressing it, and any function can be dragged onto a button of the drawing.
+- **A menu for each mouse button** with a right click on the drawing or its label: copy, paste, swap, use it in other profiles, turn it off, or go back to the factory function.
+
 ### Performance
 - **Sending a device report** now checks recent GitHub changes and matching issues instead of downloading the entire issue history on every submission. PeriHub checks the current issue before adding your report and keeps the draft open if the connection fails.
 
 ### Changed
+- **Game lighting** groups games and devices together and separates shared effects from game-specific ones. Hover over an effect or focus it with the keyboard to see a colour sample without changing the lights on your devices.
 - **Logitech G915 on its cable (`046d:c33e`), experimental**: Linux report descriptors confirm that interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`) with no typing collection, so PeriHub now opens it on Linux (`typing: false`, `drive: true`) with the same features it reads over LIGHTSPEED (including `0x8010` G keys, `0x8020` M keys, `0x8030` MR, `0x8040`, `0x8071` v0, `0x8081` v2 and `0x8100`). Setting `drive: true` also enables experimental control on Windows (not yet tried on Windows hardware). Verified on Linux with the patched PeriHub binary (connects over interface 2 and acquires G keys) and HID++ probes for G/M/MR diversion and host-mode lighting commands (`0x8100`, `0x8071` claim/release/`POWER_FULL`/zone fixed in RAM, `0x8081` functions 6 and 7). See `docs/protocols/logitech-usb-hidpp.md` and `docs/protocols/logitech-keyboard-lighting.md`.
 
 ### Fixed
