@@ -1,0 +1,42 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "320f",
+    "product_id": "50c4",
+    "name": "EVision MageGee MK-AXE"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.20.0 on windows x86_64",
+  "source": "issue #643, test report of an EVision MageGee MK-AXE 320f:50c4 (test build test/evision-magegee-mk-axe-632, commit 280296b, Windows)",
+  "notes": [
+    "An EVision MageGee MK-AXE (320f:50c4), wired 35-key one-handed keyboard with G1 to G6 macro keys, Windows, read only. Recorded in issue #643 (body); comment 2 recorded the same key table and 00 10 04 02 for both header reads.",
+    "The lighting header at 0 reads 00 04 04 02 00 00 00 00 on the first reading and 00 10 04 02 00 00 00 00 on the latest reading (and in comment 2). As layout 1 that is mode 0 (no source names it), brightness 4 then 16 (out of range), speed 4, direction 2, random colour 0, colour #000000. Read as layout 2 instead (profile byte at 0, then the profile's header) the same bytes would be profile 0, mode 4 (Spectrum cycle) then mode 16 (Visor), brightness 4 (100 %), speed 2, direction 0, random colour 0, red 00, green 00 (blue is at offset 08, not read). Which layout it is has not been answered yet: the test build did not try the capabilities read (03).",
+    "The key table at c0 is in the second form no source describes: 29 keys (20 00 <usage>), 87 empty (20 00 00), 3 modifiers (20 <bit> 00: left Ctrl, left Shift, left Alt), 1 Fn (a0 01 01, entry 79), 6 entries d0 a2 01 to d0 a2 06 (entries 43, 37, 31, 73, 60, 36; the reporter notes they may be G1 to G6, not confirmed), and 2 trailing 00 00 00 (entries 126 and 127).",
+    "PeriHub now also tries the read-only capabilities read (03) once on 320f:50c4 when it answers mode 0 or a second-form key table, which this report has no answer for: the replay test leaves this transcript out (NEEDS_CAPTURE), and peripheral::evision's tests play its answers with no answer to command 03."
+  ],
+  "events": [
+    {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
+    {"op":"write","data":"04 0d 00 05 08","len":64},
+    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 04 04 02","len":64},
+    {"op":"write","data":"04 fd 00 05 38 c0","len":64},
+    {"op":"read","data":"04 fd 00 05 38 c0 00 00 20 00 00 20 00 00 20 00 06 20 00 00 20 00 00 20 00 00 20 00 00 20 00 2c 20 00 19 20 00 00 20 00 64 20 00 00 20 00 00 20 00 05 20 00 07 20 00 00 20 00 00 20 00 00 20 00"},
+    {"op":"write","data":"04 35 01 05 38 f8","len":64},
+    {"op":"read","data":"04 35 01 05 38 f8 00 00 00 20 04 00 20 00 16 20 00 00 20 00 00 20 00 00 20 00 1f 20 00 1e 20 00 00 20 00 00 20 00 00 20 00 00 20 00 2b d0 a2 03 20 00 00 20 00 00 20 00 00 20 00 00 d0 a2 06 d0"},
+    {"op":"write","data":"04 6e 00 05 38 30 01","len":64},
+    {"op":"read","data":"04 6e 00 05 38 30 01 00 a2 02 20 00 00 20 00 00 20 00 00 20 00 00 20 00 21 d0 a2 01 20 00 00 20 00 00 20 00 00 20 00 00 20 00 20 20 00 29 20 00 00 20 00 00 20 00 00 20 00 00 20 00 22 20 00 26"},
+    {"op":"write","data":"04 a6 00 05 38 68 01","len":64},
+    {"op":"read","data":"04 a6 00 05 38 68 01 00 20 00 00 20 00 00 20 00 00 20 00 00 d0 a2 05 20 00 27 20 00 00 20 00 00 20 00 00 20 00 00 20 00 14 20 00 00 20 00 00 20 00 00 20 00 00 20 00 00 20 00 1a d0 a2 04 20 00"},
+    {"op":"write","data":"04 de 00 05 38 a0 01","len":64},
+    {"op":"read","data":"04 de 00 05 38 a0 01 00 00 20 00 00 20 00 00 20 00 00 20 00 08 a0 01 01 20 00 31 20 00 00 20 00 00 20 00 00 20 00 15 20 01 00 20 00 04 20 00 00 20 00 00 20 00 00 20 00 17 20 00 00 20 00 39 20"},
+    {"op":"write","data":"04 16 01 05 38 d8 01","len":64},
+    {"op":"read","data":"04 16 01 05 38 d8 01 00 00 00 20 00 00 20 00 00 20 00 00 20 00 10 20 00 09 20 00 00 20 00 00 20 00 00 20 00 00 20 00 00 20 00 0a 20 00 00 20 00 00 20 00 00 20 00 00 20 00 00 20 02 00 20 00 00"},
+    {"op":"write","data":"04 47 00 05 30 10 02","len":64},
+    {"op":"read","data":"04 47 00 05 30 10 02 00 20 00 00 20 00 00 20 00 00 20 00 00 20 00 1d 20 00 00 20 00 00 20 00 00 20 00 00 20 00 00 20 00 1b 20 00 00 20 00 00 20","len":64},
+    {"op":"mark","text":"latest reading"},
+    {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
+    {"op":"write","data":"04 0d 00 05 08","len":64},
+    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 10 04 02","len":64}
+  ]
+}

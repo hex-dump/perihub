@@ -3130,7 +3130,7 @@ mod tests {
     /// carries typing comes first and must not be taken for the control interface.
     #[test]
     fn an_older_corsair_device_is_asked_on_its_control_interface_not_on_the_first_one() {
-        for product in [0x1B49, 0x1B3D, 0x1B1E, 0x1B3C] {
+        for product in [0x1B11, 0x1B49, 0x1B3D, 0x1B1E, 0x1B3C] {
             let model = peripheral::find(0x1B1C, product).unwrap();
             assert!(!driver_collection(model, 0xFFC2, 0), "{}", model.name);
             assert!(driver_collection(model, 0xFFC2, 1), "{}", model.name);

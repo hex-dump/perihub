@@ -699,10 +699,54 @@ Windows, `crates/perihub-core/tests/fixtures/transcripts/logitech-pro-x2-superst
   | 252 | 1 | `03` | same position as format 5/10 animation byte |
   | 253–254 | 2 | `ff ff` | blank CRC area (factory profile) |
 
-No saved (non-factory) format 8 profile has been captured yet, and offsets 29–43 (including
-`14 08 0c 14 08 0c`) are undocumented. **PeriHub does not assume a layout for format 8**: it keeps
-the mouse strictly read-only, does not parse or save format 8 profiles, and reads `0x2202`, `0x8061`,
-and profile 1 / factory profile 1 read-only.
+No saved format 8 profile with modified settings has been captured yet, and offsets 29–43
+(including `14 08 0c 14 08 0c`) are undocumented.
+
+A USB cable test report on `test/logitech-pro-x2-superstrike-616@bfa80e9` (issue #616, comment #6,
+Windows 11, `046d:c0a8` directly on USB,
+`crates/perihub-core/tests/fixtures/transcripts/logitech-pro-x2-superstrike-usb.json`) confirmed
+cable communication and read a saved profile list and saved profile 1:
+
+- **Firmware:** `BL2 73.00.0011` / `MPM 42.01.0014` (newer than `MPM 42.00.0011` in comment #3).
+- **Feature table:** still 35 features (excluding root), with two differences compared with
+  comment #3: index `0x0c` reports `0x1b0c v1` (was `v0`), and index `0x10` reports `0x00c3 v1`
+  (was `0x1500 v0`).
+- `0x2202` and `0x8061`: same DPI range (100 to 44000, 957 values, both axes), active DPI
+  (800/800, lift-off distance `2`), polling rate masks (`00 0f` cable, `00 7f` receiver), and
+  active rate index `3` (1000 Hz) as in comment #3.
+- `0x8100`: onboard mode `01` (function 2), active profile `00 01` (function 4, saved profile 1),
+  and three 255-byte sectors:
+  - **Sector `0x0000` (profile list):** `00 01 01 ff 00 02 00 ff 00 03 00 ff 00 04 00 ff 00 05 00 ff`,
+    rest `ff`, CRC-CCITT (initial `0xFFFF`, bytes 0..253) `40 37` (matches stored `40 37`; same
+    entry format and CRC as the G903 HERO of #115 and the G502 X Wireless of #125).
+  - **Sector `0x0001` (saved profile 1):** identical byte-for-byte to factory profile 1 (`0x0101`,
+    in both this USB report and comment #3) except bytes 253–254: `2a 38` (valid CRC-CCITT over
+    bytes 0..253) in `0x0001` versus `ff ff` in `0x0101`.
+  - **Sector `0x0101` (factory profile 1):** identical byte-for-byte to comment #3 (0 diffs).
+
+Four G HUB screenshots attached in issue #616, comment #5 (Windows 11) document the settings G HUB
+exposes for this mouse (UI observations only, not yet mapped to USB commands or profile offsets):
+
+- **Sensitivity:** 5 DPI slots (default 800, 1200, 1600, 2400, 3200, individually enabled, plus an
+  "Advanced" checkbox for X/Y split and lift-off distance), Wireless Report Rate (1000 Hz shown, up
+  to 8000 Hz), Wired Report Rate (1000 Hz), and Hero Sensor Calibration (dropdown, default None).
+- **Assignments:** 5 buttons (Primary Click, Secondary Click, Middle Click, Forward, Back), with
+  DEFAULT and G-SHIFT layers (Commands, Keys, Actions, Macros, System).
+- **Scroll Wheel:** **BHOP Mode** toggle (ignores the first scroll event unless a second arrives
+  within the configured window) and **BHOP Sensitivity** slider (100 ms to 1000 ms).
+- **HITS Configuration** (Haptic Inductive Trigger System): selectable for All (L+R) or per button
+  (Left / Right), with **Actuation Point** (slider 1–10, Short Click to Long Click, default 5 on L
+  and R), **Rapid Trigger** (default Off on L and R), **Click Haptics** (default 3 on L and R), and
+  Pro Presets / HITS Code / Test HITS.
+
+Because `0x0001` still holds factory default values, **no mapping is confirmed yet** for modified
+format 8 fields, BHOP Mode / Sensitivity, HITS settings, or Hero Sensor Calibration. In
+particular, it is not known which of those live in profile offsets 29–43 (where both `0x0001` and
+`0x0101` hold `00 00 00 00 ff 00 ff ff ff 14 08 0c 14 08 0c`) and which use dedicated HID++
+features (such as `0x1b0c`, `0x9403`, `0x1e30`, or `0x1877`). Targeted USB captures
+(`docs/captures.md`) changing one setting at a time are needed before enabling writes. **PeriHub
+does not assume a layout for format 8**: it keeps the mouse strictly read-only, does not parse or
+save format 8 profiles, and reads `0x2202`, `0x8061`, and profile 1 / factory profile 1 read-only.
 
 ## The G604, and a mouse over Bluetooth Low Energy
 

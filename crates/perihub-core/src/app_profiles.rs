@@ -1161,7 +1161,7 @@ mod tests {
             enabled: true,
             rules: vec![game("ph-launcher.exe", Some(r"C:\Games\PH"), 2), game("ph-tool.exe", None, 3)],
             other_mouse_profile: Some(1),
-            pinned: None,
+            ..Default::default()
         };
         let engine = AppProfileEngine::new(Manager::with_mouse_for_test(sim_mouse(&[true; 5]).0), profiles, Vec::new());
         let target = |focus: Focus| {
@@ -1193,7 +1193,7 @@ mod tests {
             enabled: true,
             rules: vec![game("a.exe", Some(r"C:\Games\A"), 2), game("b.exe", Some(r"C:\Games\B"), 3)],
             other_mouse_profile: Some(1),
-            pinned: None,
+            ..Default::default()
         };
         let engine = AppProfileEngine::with_debounce(manager, profiles.clone(), Vec::new(), Duration::ZERO);
         engine.devices_changed(&status);
@@ -1245,7 +1245,12 @@ mod tests {
         engine.set_profiles(AppProfiles { enabled: true, pinned: None, ..pinned.clone() }, Vec::new());
         assert_eq!(engine.activated().keys().collect::<Vec<_>>(), ["other.exe"]);
         // Pinned to an app that has no rule any more: nothing to keep.
-        engine.set_profiles(AppProfiles { pinned: Some("gone.exe".into()), ..pinned }, Vec::new());
+        engine.set_profiles(AppProfiles { pinned: Some("gone.exe".into()), ..pinned.clone() }, Vec::new());
+        assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 3], [0, 1]]);
+        // The desktop's stays on too, whatever app comes to the front.
+        let desktop = AppProfiles { enabled: true, pinned: None, pinned_slot: Some(1), ..pinned };
+        engine.set_profiles(desktop, Vec::new());
+        engine.focus_changed(Some("game.exe".into()));
         assert_eq!(sim.lock().unwrap().selected, [[0, 2], [0, 3], [0, 1]]);
     }
 
@@ -1255,7 +1260,8 @@ mod tests {
         let manager = Manager::with_mouse_for_test(task);
         let status = manager.status();
         let game = AppRule { app: "game.exe".into(), mouse_profile: Some(2), ..Default::default() };
-        let profiles = AppProfiles { enabled: true, rules: vec![game], other_mouse_profile: Some(3), pinned: None };
+        let profiles =
+            AppProfiles { enabled: true, rules: vec![game], other_mouse_profile: Some(3), ..Default::default() };
         let engine = AppProfileEngine::with_debounce(manager, profiles.clone(), Vec::new(), Duration::ZERO);
         engine.devices_changed(&status);
         for app in ["game.exe", "notes.exe", "mail.exe", "game.exe"] {

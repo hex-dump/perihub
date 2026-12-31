@@ -6,16 +6,33 @@ const calls = vi.hoisted(() => ({}) as Record<string, ReturnType<typeof vi.fn>>)
 const api = vi.hoisted(
   () => new Proxy({}, { get: (_, name: string) => calls[name] ?? (() => new Promise(() => {})) }),
 );
-vi.mock("./lib/api", async (original) => ({ ...(await original<typeof import("./lib/api")>()), api }));
-vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.8.0" }));
-vi.mock("virtual:perihub-release-notes", () => ({
-  default: {
-    version: "0.8.0",
-    date: "2026-11-12",
-    summary: "A new look.",
-    sections: [{ name: "Fixed", titles: ["Something fixed"] }],
-  },
+const appVersion = vi.hoisted(() => ({ value: "0.8.0" }));
+const releaseNotes = vi.hoisted(() => ({
+  version: "0.8.0",
+  date: "2026-11-12",
+  summary: "A new look.",
+  sections: [{ name: "Fixed", titles: ["Something fixed"] }],
 }));
+vi.mock("./lib/api", async (original) => ({ ...(await original<typeof import("./lib/api")>()), api }));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => appVersion.value }));
+vi.mock("virtual:perihub-release-notes", () => ({ default: releaseNotes }));
+vi.mock("./components/NewYearLetter.svelte", async () => {
+  const { onDestroy } = await import("svelte");
+  return {
+    default: (anchor: Comment, props: { onclose?: () => void }) => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      dialog.setAttribute("aria-label", "New Year Letter 2027");
+      const close = document.createElement("button");
+      close.textContent = "Close letter";
+      close.addEventListener("click", () => props.onclose?.());
+      dialog.append(close);
+      anchor.parentNode?.insertBefore(dialog, anchor);
+      onDestroy(() => dialog.remove());
+    },
+  };
+});
 // jsdom has no matchMedia, which svelte/motion reads when the keyboard page is imported.
 vi.hoisted(() => {
   window.matchMedia ??= ((query: string) =>
@@ -77,15 +94,18 @@ const openTool = async (name: string) => {
 beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers();
+  appVersion.value = "0.8.0";
+  releaseNotes.version = "0.8.0";
   for (const name of Object.keys(calls)) delete calls[name];
   calls.devicesForReport = vi.fn(async () => [ite]);
-  calls.appSettings = vi.fn(async () => ({ system: "linux x86_64" }));
+  calls.appSettings = vi.fn(async () => ({ system: "linux x86_64", package_manager: null }));
   calls.githubSubmitReport = vi.fn(async () => ({ number: 1, url: "https://github.com/hex-dump/perihub/issues/1", commented: false }));
   location.hash = "";
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -122,6 +142,184 @@ describe("What's new", () => {
     render(App);
     await wait();
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("New Year 2027 letter", () => {
+  const setVisibility = (hidden: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: hidden ? "hidden" : "visible",
+    });
+  };
+
+  afterEach(() => {
+    setVisibility(false);
+  });
+
+  it("replaces automatic What's New once on update to 0.21.0 during Jan 1–10 2027, hides updated banner, and never repeats", async () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 30, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+    calls.updateJustInstalled = vi.fn(async () => "0.21.0");
+
+    render(App);
+    await wait();
+
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "New Year Letter 2027" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /What's new/ })).toBeNull();
+    expect(screen.queryByText("PeriHub was updated to 0.21.0.")).toBeNull();
+
+    (screen.getByRole("button", { name: "Close letter" }) as HTMLButtonElement).click();
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("PeriHub was updated to 0.21.0.")).toBeNull();
+
+    // Downgrade to 0.20.0 then upgrade back to 0.21.0 must not repeat the letter
+    cleanup();
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+  });
+
+  it("defers during hidden and unfocused startup until visible and focused, then cleans up listeners", async () => {
+    vi.setSystemTime(new Date(2027, 0, 5, 10, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+
+    let focused = false;
+    setVisibility(true);
+    vi.spyOn(document, "hasFocus").mockImplementation(() => focused);
+    const removeDocSpy = vi.spyOn(document, "removeEventListener");
+    const removeWinSpy = vi.spyOn(window, "removeEventListener");
+
+    render(App);
+    await wait();
+
+    // Hidden + unfocused: deferred, once flag not yet persisted
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBeNull();
+
+    // Visible but still unfocused: still deferred
+    setVisibility(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Focused + visible: shown once and listeners removed
+    focused = true;
+    window.dispatchEvent(new Event("focus"));
+    await wait();
+    expect(screen.getByRole("dialog", { name: "New Year Letter 2027" })).toBeTruthy();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBe("1");
+    expect(removeDocSpy).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+    expect(removeWinSpy).toHaveBeenCalledWith("focus", expect.any(Function));
+  });
+
+  it("defers while another blocking dialog is open and shows once it closes", async () => {
+    vi.setSystemTime(new Date(2027, 0, 10, 23, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+
+    const blocker = document.createElement("div");
+    blocker.setAttribute("role", "alertdialog");
+    document.body.append(blocker);
+
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBeNull();
+
+    blocker.remove();
+    await wait();
+    expect(screen.getByRole("dialog", { name: "New Year Letter 2027" })).toBeTruthy();
+  });
+
+  it("cleans up deferred listeners on unmount without persisting the once flag", async () => {
+    vi.setSystemTime(new Date(2027, 0, 2, 12, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+
+    setVisibility(true);
+    const removeDocSpy = vi.spyOn(document, "removeEventListener");
+    const removeWinSpy = vi.spyOn(window, "removeEventListener");
+
+    const { unmount } = render(App);
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    unmount();
+    expect(removeDocSpy).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+    expect(removeWinSpy).toHaveBeenCalledWith("focus", expect.any(Function));
+
+    setVisibility(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    await wait();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBeNull();
+  });
+
+  it("excludes Microsoft Store and fails closed when appSettings rejects or omits package_manager, falling back to What's New", async () => {
+    vi.setSystemTime(new Date(2027, 0, 3, 12, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    calls.status = vi.fn(async () => empty());
+
+    // Microsoft Store install -> fallback to What's New
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.appSettings = vi.fn(async () => ({ system: "windows x86_64", package_manager: "Microsoft Store" }));
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "What's new in PeriHub 0.21.0" })).toBeTruthy();
+    cleanup();
+
+    // Failed appSettings -> fail closed -> fallback to What's New
+    localStorage.clear();
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.appSettings = vi.fn(async () => {
+      throw new Error("unavailable");
+    });
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "What's new in PeriHub 0.21.0" })).toBeTruthy();
+    cleanup();
+
+    // Missing package_manager -> fail closed -> fallback to What's New
+    localStorage.clear();
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.appSettings = vi.fn(async () => ({ system: "windows x86_64" }));
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "What's new in PeriHub 0.21.0" })).toBeTruthy();
+  });
+
+  it("skips showing any dialog when storage errors occur", async () => {
+    vi.setSystemTime(new Date(2027, 0, 4, 12, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+
+    render(App);
     await wait();
     expect(screen.queryByRole("dialog")).toBeNull();
   });

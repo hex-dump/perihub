@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   profiles: vi.fn(),
+  setProfiles: vi.fn(),
   appIcons: vi.fn(),
   mouseState: vi.fn(),
   mouseLive: vi.fn(),
@@ -1543,6 +1544,42 @@ describe("the list of profiles", () => {
     render(Mouse, { props: { info, error: null, asleep: null, initialTab: "buttons-2", openedApp: "peak.exe" } });
     await wait(0);
     expect(screen.getByRole("button", { name: "Profiles: PEAK" })).toBeTruthy();
+    api.profiles.mockReset();
+  });
+
+  it("keeps the mouse on the profile shown with the lock, and lets it go", async () => {
+    const rules = [{ lighting: null, name: "PEAK", app: "peak.exe", mouse_profile: 2 }];
+    let profiles: object = { enabled: true, rules, other_mouse_profile: null };
+    api.profiles.mockImplementation(async () => ({ ...support, profiles }));
+    api.setProfiles.mockImplementation(async (p) => void (profiles = p));
+    api.appIcons.mockResolvedValue({});
+    render(Mouse, { props: { info, error: null, asleep: null } });
+    await wait(0);
+    const lock = () => screen.getByRole<HTMLButtonElement>("button", { name: "Keep it on" });
+    const press = async () => { await fireEvent.click(lock()); await wait(0); };
+    expect(lock().getAttribute("aria-pressed")).toBe("false");
+    await press();
+    expect(profiles).toEqual({ enabled: true, rules, other_mouse_profile: 1, pinned: null, pinned_slot: 1 });
+    expect(lock().getAttribute("aria-pressed")).toBe("true");
+    // Another profile: it says which one is kept, and the lock moves to it.
+    await fireEvent.click((await list())[1]);
+    await wait(0);
+    expect(lock().title).toBe("The mouse stays on the profile of Desktop.");
+    await press();
+    expect(profiles).toMatchObject({ pinned: "peak.exe", pinned_slot: null });
+    expect(lock().title).toBe("Stays on: PEAK");
+    await press();
+    expect(profiles).toMatchObject({ pinned: null, pinned_slot: null, other_mouse_profile: 1 });
+    api.setProfiles.mockRejectedValue("no room left");
+    await press();
+    expect(lock().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByText(/no room left/)).toBeTruthy();
+    cleanup();
+    // The mouse is still on the profile of a game: which one is the desktop's is not known yet.
+    profiles = { enabled: true, rules: [{ ...rules[0], mouse_profile: 1 }], other_mouse_profile: null };
+    render(Mouse, { props: { info, error: null, asleep: null } });
+    await wait(0);
+    expect(lock().disabled).toBe(true);
     api.profiles.mockReset();
   });
 

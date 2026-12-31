@@ -92,6 +92,8 @@ export interface AppProfiles {
   other_mouse_profile?: number | null;
   /** The app whose mouse profile stays on whatever is in focus, even with `enabled` off. */
   pinned?: string | null;
+  /** The mouse profile that stays on when it is not an app's, such as the desktop's. Only without `pinned`. */
+  pinned_slot?: number | null;
 }
 
 export type FocusSupport =

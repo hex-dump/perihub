@@ -161,4 +161,13 @@ export default {
   "shell.error.autostartPolicyOn": "这台电脑的策略会在登录时启动 PeriHub。",
   "shell.error.autostartFailed": "无法更改启动任务。",
   "shell.error.autostartState": "Windows 仍将其保持关闭（状态 {state}）。",
+  "shell.newYear.title": "新年快乐！",
+  "shell.newYear.thanks": "如果咱们还不认识，我是 hex-dump，一名 19 岁的计算机科学专业学生。我发起了 PeriHub，平时在课余时间维护它。",
+  "shell.newYear.personal": "你大概已经注意到今天界面有点不一样了。这很大程度上要归功于 {author} 重新设计了应用。由衷感谢每一位给我写信、试用新版本并帮我发现改进方向的朋友。",
+  "shell.newYear.ask": "如果你觉得 PeriHub 有用并且愿意支持我，可以请我喝杯咖啡。这对我来说会是莫大的帮助。",
+  "shell.newYear.free": "PeriHub 将永远免费并开源。",
+  "shell.newYear.role": "祝你 2027 年一切顺心，",
+  "shell.newYear.continue": "继续",
+  "shell.newYear.support": "请我喝杯咖啡",
+  "shell.newYear.star": "在 GitHub 上点 Star",
 } as const;
