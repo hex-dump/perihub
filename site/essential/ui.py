@@ -191,7 +191,7 @@ STRINGS = {
         "hero_l1": "Your peripherals.",
         "hero_l2": "One app",
         "hero_lead": "Set DPI, remap buttons and adjust lighting on mice and keyboards from different brands. Free and open source.",
-        "dl_win": "Download for Windows",
+        "dl_win": "Download .exe",
         "dl_linux": "Download for Linux",
         "dl_mobile": "Download",
         "github": "View on GitHub",
@@ -210,7 +210,7 @@ STRINGS = {
                 "screenshots/mouse-dpi.webp",
                 "screenshots/mouse-dpi.png",
                 "PeriHub DPI and polling rate controls for the Logitech G502 HERO",
-                "Logitech G502 HERO — DPI stages and polling rate",
+                "Logitech G502 HERO — Saved DPI settings stay on the mouse after you close PeriHub.",
             ),
             (
                 "buttons",
@@ -226,7 +226,7 @@ STRINGS = {
                 "screenshots/keyboard-lighting.webp",
                 "screenshots/keyboard-lighting.png",
                 "PeriHub lighting controls for the SteelSeries Apex 3 TKL",
-                "SteelSeries Apex 3 TKL — Zone and effect lighting",
+                "SteelSeries Apex 3 TKL — Static colours last until power is cut. Animated effects need PeriHub running.",
             ),
         ],
         "col1_h": "Local profiles.",
@@ -258,7 +258,7 @@ STRINGS = {
         "hero_l1": "Le tue periferiche.",
         "hero_l2": "Una sola app",
         "hero_lead": "Configura mouse e tastiere di marche diverse. Regola DPI, tasti e luci con PeriHub, gratis e open source.",
-        "dl_win": "Scarica per Windows",
+        "dl_win": "Scarica .exe",
         "dl_linux": "Scarica per Linux",
         "dl_mobile": "Scarica",
         "github": "Vedi su GitHub",
@@ -277,7 +277,7 @@ STRINGS = {
                 "screenshots/mouse-dpi.webp",
                 "screenshots/mouse-dpi.png",
                 "Controlli DPI e polling rate di PeriHub per Logitech G502 HERO",
-                "Logitech G502 HERO — Livelli DPI e polling rate",
+                "Logitech G502 HERO — I DPI salvati restano nel mouse anche quando chiudi PeriHub.",
             ),
             (
                 "buttons",
@@ -293,7 +293,7 @@ STRINGS = {
                 "screenshots/keyboard-lighting.webp",
                 "screenshots/keyboard-lighting.png",
                 "Controlli illuminazione di PeriHub per SteelSeries Apex 3 TKL",
-                "SteelSeries Apex 3 TKL — Zone ed effetti luminosi",
+                "SteelSeries Apex 3 TKL — I colori fissi restano fino a quando togli alimentazione. Per gli effetti animati serve PeriHub aperto.",
             ),
         ],
         "col1_h": "Profili locali.",
@@ -553,7 +553,9 @@ def home(src: Path, lang: str) -> str:
         f'      <p class="eh-hero-meta">'
         f'<a class="eh-ver" href="changelog.html">{_escape(version)}</a>'
         f'<span class="eh-meta-sep" aria-hidden="true">/</span>'
-        f'<span>{_escape(s["platforms"])}</span></p>\n'
+        f'<span>{_escape(s["platforms"])}</span>'
+        f'<span class="eh-meta-sep" aria-hidden="true">/</span>'
+        f'<a class="eh-ver" href="{GITHUB_REPO}" aria-label="{_escape(s["github"])}">GitHub</a></p>\n'
         f'      <h1 class="eh-hero-title">{_escape(s["hero_l1"])}<br>'
         f'{_escape(s["hero_l2"])}<span class="eh-dot">.</span></h1>\n'
         f'      <p class="eh-hero-lead">{_escape(s["hero_lead"])}</p>\n'
@@ -563,8 +565,8 @@ def home(src: Path, lang: str) -> str:
         f'data-linux-href="download.html" data-linux-label="{_escape(s["dl_linux"])}" '
         f'data-mobile-href="download.html" data-mobile-label="{_escape(s["dl_mobile"])}">'
         f'{_escape(s["dl_win"])}</a>\n'
-        f'        <a class="eh-hero-gh" href="{GITHUB_REPO}">'
-        f'<span>{_escape(s["github"])}</span>{_EXT_ARROW_SVG}</a>\n'
+        f'        <a class="eh-hero-store" href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_home">'
+        f'<span>Microsoft Store</span>{_EXT_ARROW_SVG}</a>\n'
         f'      </div>\n'
         f'    </div>\n'
         f'    <div class="eh-hero-media">\n'
@@ -584,8 +586,8 @@ def home(src: Path, lang: str) -> str:
         f'      </form>\n'
         f'      <div class="eh-lookup-examples">\n'
         f'        <span class="eh-examples-label">{_escape(s["lookup_examples"])}:</span>\n'
-        f'        <a href="devices.html?q=G502+HERO">G502 HERO</a>\n'
-        f'        <a href="devices.html?q=Apex+3+TKL">Apex 3 TKL</a>\n'
+        f'        <a href="devices.html#model-logitech-g502-hero">G502 HERO</a>\n'
+        f'        <a href="devices.html#model-steelseries-apex-3-tkl">Apex 3 TKL</a>\n'
         f'      </div>\n'
         f'    </div>\n'
         f'    <p class="eh-wrap eh-lookup-brands">{_escape(brands_line)}</p>\n'
@@ -612,6 +614,7 @@ def home(src: Path, lang: str) -> str:
         f'      <div class="eh-col">\n'
         f'        <h2>{_escape(s["col1_h"])}</h2>\n'
         f'        <p>{_escape(s["col1_p"])}</p>\n'
+        f'        <a class="eh-text-link" href="guides.html#mixed-setup">G502 HERO + Apex 3 TKL</a>\n'
         f'      </div>\n'
         f'      <div class="eh-col">\n'
         f'        <h2>{_escape(s["col2_h"])}</h2>\n'

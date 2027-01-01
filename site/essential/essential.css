@@ -380,6 +380,7 @@ body.eh-new .eh-dl-link[aria-current="page"],
 }
 
 .eh-hero-meta {
+  flex-wrap: wrap;
   margin: 0 0 18px;
   font-size: 13px;
   font-weight: 500;
@@ -433,7 +434,7 @@ body.eh-new .eh-dl-link[aria-current="page"],
   gap: 22px;
 }
 
-.eh-hero-gh {
+.eh-hero-store {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -445,7 +446,7 @@ body.eh-new .eh-dl-link[aria-current="page"],
   transition: color 120ms ease;
 }
 
-.eh-hero-gh:hover {
+.eh-hero-store:hover {
   color: var(--eh-text);
 }
 
@@ -1602,7 +1603,7 @@ body.eh-new .eh-content a.cat-action--download:hover {
 @media (prefers-reduced-motion: reduce) {
   .eh-nav-link,
   .eh-dl-link,
-  .eh-hero-gh,
+  .eh-hero-store,
   .action,
   .eh-tab,
   .eh-content .directory > a,
