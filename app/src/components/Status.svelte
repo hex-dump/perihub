@@ -1,6 +1,6 @@
 <script lang="ts">
   // A state as an icon and a word, never as a color alone (see lib/status.ts). `chip` puts it in a neutral
-  // pill, for a heading or a card; without it, it is a line of small text, as under a device in the sidebar.
+  // pill, for a heading or a card; without it, it is a line of small text, as in the list of devices.
   import { FILLED, STATUS_ICONS, type StatusKind } from "../lib/status";
 
   interface Props {

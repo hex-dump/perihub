@@ -1,7 +1,7 @@
 //! EVision keyboards (320f and 0c45 ids, and the Endorfy Omnis 3299:0012), reached through their vendor collection (usage page `ff1c`).
 //! The protocol is in `docs/protocols/evision.md`, from facts found in OpenRGB (GPL-2.0) and OpenEVision
 //! (GPL-2.0), which tried it on a `320f:505b`. No code was copied. A Redragon K580 (`320f:5000`, issue #117)
-//! has answered the reads with PeriHub 0.9.7 as documented. A `320f:505b` with other firmware (issues #220 and #341: a
+//! has answered the reads with PeriHub 0.9.7 as documented. A `320f:505b` or `320f:50c4` with other firmware (issues #220, #341 and #643: a
 //! mode no source names, the key table in a second form) is only read, its key table is counted by what its entries
 //! are, and the capabilities read of OpenRGB's newer controller is tried once on it, for the test report. A Redragon
 //! K708 Pro, on its cable (`320f:511b`, issue #456) and through its 2.4 GHz dongle (`320f:511c`, issues #423, #424,
@@ -163,6 +163,7 @@ pub struct Params {
 }
 
 const READ: Params = Params { layout: Layout::One, edit: false, all_modes: false, shared: false, k708: None };
+const READ_SHARED: Params = Params { shared: true, ..READ };
 const EDIT: Params = Params { edit: true, ..READ };
 const OPENEVISION: Params = Params { all_modes: true, shared: true, ..EDIT };
 const PROFILED: Params = Params { layout: Layout::Two, ..READ };
@@ -204,6 +205,11 @@ pub const MODELS: &[Model] = &[
     keyboard(0x320F, &[0x5064], "RGB keyboard 320f 5064", EDIT),
     keyboard(0x320F, &[0x5078], "RGB keyboard 320f 5078", READ),
     keyboard(0x320F, &[0x5084], "RGB keyboard 320f 5084", READ),
+    // MageGee MK-AXE (issues #632 and #643): Windows HID descriptor declares interface 1, usage page ff1c, usage 0092,
+    // report id 04 (in 64, out 64), shared with keyboard collection 0001/0006. Issue #643 answered layout 1 mode 0,
+    // byte 1 changing from 04 to 10 (profile 0 and mode 4 -> 16 if layout 2), and a second-form key table (20 …);
+    // stays read-only and tries the capabilities read (03) once.
+    keyboard(0x320F, &[0x50C4], "MageGee MK-AXE", READ_SHARED),
     keyboard(0x320F, &[0x5041], "RGB keyboard 320f 5041", PROFILED),
     // More ids of OpenRGB's newer controller (the X-Bows / Wobkey Rainy 75 5055, the KeebMonkey WK870 50f6 added on
     // 2026-12-06, and the Endorfy Omnis, another maker's vendor id): read like 5041, nothing is written.
@@ -757,7 +763,7 @@ impl Evision {
             }
             details.push((
                 "Firmware variant".into(),
-                "not the one OpenEVision describes for this id, so PeriHub only reads it; the capabilities read of OpenRGB's newer controller was tried once (below)".into(),
+                "not the documented layout 1, so PeriHub only reads it; the capabilities read of OpenRGB's newer controller was tried once (below)".into(),
             ));
             details.extend(self.caps_tried.iter().flatten().cloned());
         }
@@ -1822,6 +1828,35 @@ mod tests {
     }
 
     #[test]
+    fn magegee_mk_axe_is_read_only_and_closed_on_linux() {
+        let m = model(0x320F, 0x50C4);
+        assert_eq!(m.brand, "EVision");
+        assert_eq!(m.name, "MageGee MK-AXE");
+        assert_eq!(m.kind, Kind::Keyboard);
+        assert_eq!(m.interface, Some(1));
+        assert_eq!(m.usage_page, Some(0xFF1C));
+        match m.protocol {
+            Protocol::Evision(p) => {
+                assert_eq!(p.layout, Layout::One);
+                assert!(!p.edit && !p.all_modes && p.shared && p.k708.is_none());
+            }
+            other => panic!("unexpected protocol: {other:?}"),
+        }
+        assert!(!super::super::opened_on_linux(m), "interface 1 also carries typing");
+
+        let state = keyboard_505b();
+        let mut task = start_for_test(Box::new(fake(state.clone())), m, 0x50C4, true, temp("magegee-mk-axe")).unwrap();
+        assert_eq!(task.info.problem, None);
+        assert!(!task.info.editable && task.info.limits == Limits::default());
+        let mut wanted = task.info.settings.clone();
+        wanted.leds[0].mode = 4;
+        assert!(task.change(&wanted, false, None).is_err());
+        assert!(commands_sent(&state).iter().all(|&c| c == READ_CONFIG), "{:?}", commands_sent(&state));
+        assert_eq!(header(&state, HEADER_AT_ONE)[0], 6);
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    #[test]
     fn key_tables_are_summarized() {
         let table = [2, 2, 4, 2, 2, 0, 2, 1, 2, 3, 0xe9, 0, 5, 0, 0, 9, 9, 9];
         assert_eq!(
@@ -2285,6 +2320,59 @@ mod tests {
         let again = task.info().unwrap();
         assert_eq!(replay.sent().len(), 2 * (1 + 7) + 1);
         assert_eq!(again.details, info.details);
+        assert!(!replay.sent().iter().any(|(_, r)| [BEGIN, END, WRITE_CONFIG, WRITE_COLORS].contains(&r[3])));
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
+
+    /// The MageGee MK-AXE (`320f:50c4`) of issue #643, answering from the transcript of its report (body: first
+    /// reading `00 04 04 02`, latest reading `00 10 04 02`, and the 128-entry second-form key table). It stays
+    /// read-only and tries the capabilities read (03), which the test build did not send (no answer here), once.
+    #[test]
+    fn the_magegee_mk_axe_of_issue_643_reads_its_transcript_and_tries_capabilities() {
+        use crate::replay::{Classifier, MAIN, Replay, Transcript};
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/transcripts/evision-magegee-mk-axe-643.json");
+        let t = Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let commands = Evision::new(READ_SHARED).commands();
+        let replay = Replay::new(&t, Classifier::Commands(commands.clone())).unwrap();
+        let hid = NoAnswerTo(replay.collection(MAIN), CAPABILITIES);
+        let mut task = start_for_test(Box::new(hid), model(0x320F, 0x50C4), 0x50C4, true, temp("mk-axe-643")).unwrap();
+        let info = task.info.clone();
+        assert_eq!(info.problem.as_deref(), Some("unexpected answer: lighting mode 0"));
+        assert!(!info.editable && info.limits == Limits::default());
+        assert_eq!(info.settings.leds, [Led { mode: 0, brightness: Some(100), color: Rgb { r: 0, g: 0, b: 0 } }]);
+        assert_eq!(info.settings.options.get(SPEED), Some(&4));
+        for line in [
+            ("Lighting mode", "0 (no source names this mode)"),
+            ("Speed (a number)", "4"),
+            ("Direction (a number)", "2"),
+            ("Random colour", "off"),
+            (
+                "Key table",
+                "128 entries in the second form (20 …): 29 keys, 87 empty, 3 modifiers, 1 Fn, 8 not described: 2× 00 00 00, d0 a2 01, d0 a2 02, d0 a2 03, d0 a2 04, d0 a2 05, d0 a2 06",
+            ),
+            (
+                "Firmware variant",
+                "not the documented layout 1, so PeriHub only reads it; the capabilities read of OpenRGB's newer controller was tried once (below)",
+            ),
+            ("Read tried: capabilities (03), 7 bytes", "no answer"),
+        ] {
+            assert!(info.details.contains(&(line.0.into(), line.1.into())), "{line:?} in {:#?}", info.details);
+        }
+        // Only reads, each on the driver's list: header, 7-chunk key table, capabilities (once).
+        let sent = replay.sent();
+        assert_eq!(sent.len(), 1 + 7);
+        assert!(sent.iter().all(|(_, r)| crate::replay::command_effect(&commands, r) == Some(Effect::Read)));
+        let mut wanted = info.settings.clone();
+        wanted.leds[0].mode = 6;
+        assert!(task.change(&wanted, false, None).is_err());
+
+        // Latest reading in the transcript: header byte 1 changed from 0x04 to 0x10 (16).
+        // Neither the key table (already tried) nor capabilities (already tried) is asked again.
+        let again = task.info().unwrap();
+        assert_eq!(again.problem.as_deref(), Some("unexpected answer: lighting mode 0, brightness 16"));
+        assert!(!again.editable && again.limits == Limits::default());
+        assert_eq!(again.details, info.details);
+        assert_eq!(replay.sent().len(), 1 + 7 + 1);
         assert!(!replay.sent().iter().any(|(_, r)| [BEGIN, END, WRITE_CONFIG, WRITE_COLORS].contains(&r[3])));
         let _ = std::fs::remove_dir_all(task.backups());
     }

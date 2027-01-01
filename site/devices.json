@@ -493,6 +493,21 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
+      "name": "PRO X2 SUPERSTRIKE",
+      "kind": "mouse",
+      "level": "by_memory_format",
+      "page": "devices/logitech-pro-x2-superstrike.html",
+      "usb_ids": [
+        "046d:c0a8"
+      ],
+      "wireless_id": "40bd",
+      "linux": {
+        "kind": "whole"
+      }
+    },
+    {
+      "family": "logitech-onboard",
+      "brand": "Logitech",
       "name": "G304 X LIGHTSPEED",
       "kind": "mouse",
       "level": "by_memory_format",
@@ -782,13 +797,14 @@
       "brand": "Logitech",
       "name": "G915",
       "kind": "keyboard",
-      "level": "read_only",
+      "level": "experimental",
       "page": "devices/logitech-g915.html",
       "usb_ids": [
         "046d:c33e"
       ],
       "linux": {
-        "kind": "closed"
+        "kind": "interface",
+        "interface": 2
       }
     },
     {
@@ -1434,7 +1450,7 @@
       "brand": "Corsair",
       "name": "SCIMITAR RGB ELITE",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/corsair-scimitar-rgb-elite.html",
       "usb_ids": [
         "1b1c:1be3"
@@ -1442,6 +1458,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "Luminous-Lua",
+        "issue": 375
       }
     },
     {
@@ -6492,6 +6512,21 @@
       }
     },
     {
+      "family": "k70-rgb-mk2",
+      "brand": "Corsair",
+      "name": "K95 RGB",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/corsair-k95-rgb.html",
+      "usb_ids": [
+        "1b1c:1b11"
+      ],
+      "linux": {
+        "kind": "interface",
+        "interface": 1
+      }
+    },
+    {
       "family": "k55-rgb",
       "brand": "Corsair",
       "name": "K55 RGB",
@@ -6738,6 +6773,20 @@
       "page": "devices/evision-rgb-keyboard-320f-5084.html",
       "usb_ids": [
         "320f:5084"
+      ],
+      "linux": {
+        "kind": "closed"
+      }
+    },
+    {
+      "family": "evision",
+      "brand": "EVision",
+      "name": "MageGee MK-AXE",
+      "kind": "keyboard",
+      "level": "read_only",
+      "page": "devices/evision-magegee-mk-axe.html",
+      "usb_ids": [
+        "320f:50c4"
       ],
       "linux": {
         "kind": "closed"

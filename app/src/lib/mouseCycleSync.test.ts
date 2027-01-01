@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyPhaseLock,
+  LIVE_RGB_MAX_BACKOFF_MS,
   LIVE_RGB_POLL_MS,
   parseHexRgb,
   rgbHueTurn,
@@ -190,7 +191,7 @@ describe("startLiveCycleSync lifecycle", () => {
     stop();
   });
 
-  it("stops permanently on unsupported (null) or failed reads", async () => {
+  it("stops permanently on unsupported (null) reads", async () => {
     const unsupported = mockAnimatedElement(500);
     const readNull = vi.fn(async () => null);
     const stopNull = startLiveCycleSync({
@@ -200,27 +201,147 @@ describe("startLiveCycleSync lifecycle", () => {
       isTauriRuntime: () => true,
       reducedMotion: () => false,
     });
-    await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(LIVE_RGB_POLL_MS * 3);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(LIVE_RGB_MAX_BACKOFF_MS * 2);
+    setDocumentHidden(true);
+    setDocumentHidden(false);
+    await vi.advanceTimersByTimeAsync(LIVE_RGB_POLL_MS);
     expect(readNull).toHaveBeenCalledTimes(1);
     expect(unsupported.anim.currentTime).toBe(500);
     stopNull();
+  });
 
-    const failed = mockAnimatedElement(700);
-    const readErr = vi.fn(async () => {
-      throw new Error("HID++ error 0x02");
-    });
-    const stopErr = startLiveCycleSync({
-      element: failed.element,
+  it("retries transient errors with capped exponential backoff and recovers automatically while visible", async () => {
+    const { element, anim } = mockAnimatedElement(700);
+    const readLogoRgb = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error("HID++ error 0x02"))
+      .mockRejectedValueOnce(new Error("HID++ error 0x02"))
+      .mockRejectedValueOnce(new Error("HID++ error 0x02"))
+      .mockRejectedValueOnce(new Error("HID++ error 0x02"))
+      .mockRejectedValueOnce(new Error("HID++ error 0x02"))
+      .mockResolvedValueOnce("#00ff00") // hue 2/6 -> 2000ms on 6000ms period
+      .mockResolvedValue("#0000ff"); // hue 4/6 -> 4000ms on 6000ms period
+
+    const stop = startLiveCycleSync({
+      element,
       periodMs: 6000,
-      readLogoRgb: readErr,
+      readLogoRgb,
+      isTauriRuntime: () => true,
+      reducedMotion: () => false,
+      now: () => 0,
+    });
+
+    // Call #1 fails immediately -> schedules 2x backoff (1500ms).
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readLogoRgb).toHaveBeenCalledTimes(1);
+    expect(anim.currentTime).toBe(700);
+
+    // Backoff steps: 1500ms, 3000ms, 6000ms, 12000ms (cap), 12000ms (capped).
+    for (const [expectedCalls, delayMs] of [
+      [2, LIVE_RGB_POLL_MS * 2],
+      [3, LIVE_RGB_POLL_MS * 4],
+      [4, LIVE_RGB_POLL_MS * 8],
+      [5, LIVE_RGB_MAX_BACKOFF_MS],
+      [6, LIVE_RGB_MAX_BACKOFF_MS],
+    ] as const) {
+      await vi.advanceTimersByTimeAsync(delayMs - 1);
+      expect(readLogoRgb).toHaveBeenCalledTimes(expectedCalls - 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(readLogoRgb).toHaveBeenCalledTimes(expectedCalls);
+    }
+
+    // Call #6 succeeded: phase-locked and reset to normal poll interval.
+    expect(anim.currentTime).toBeCloseTo(2000, 6);
+
+    await vi.advanceTimersByTimeAsync(LIVE_RGB_POLL_MS);
+    expect(readLogoRgb).toHaveBeenCalledTimes(7);
+    expect(anim.currentTime).toBeCloseTo(4000, 6);
+
+    stop();
+  });
+
+  it("guards overlap and stale rejections across hide/show and cancels backoff on visibility resume or cleanup", async () => {
+    const { element, anim } = mockAnimatedElement(0);
+    let rejectInFlight!: (err: Error) => void;
+    const readLogoRgb = vi
+      .fn<() => Promise<string | null>>()
+      .mockImplementationOnce(() => new Promise((_, reject) => (rejectInFlight = reject)))
+      .mockResolvedValueOnce("#00ff00") // 2000ms
+      .mockResolvedValue("#0000ff"); // 4000ms
+
+    const stop = startLiveCycleSync({
+      element,
+      periodMs: 6000,
+      readLogoRgb,
+      isTauriRuntime: () => true,
+      reducedMotion: () => false,
+      now: () => 0,
+    });
+
+    expect(readLogoRgb).toHaveBeenCalledTimes(1);
+
+    // Hide and show while first request is still in flight: no overlapping poll.
+    setDocumentHidden(true);
+    setDocumentHidden(false);
+    expect(readLogoRgb).toHaveBeenCalledTimes(1);
+
+    // Stale rejection is ignored (no backoff), and fresh poll starts immediately.
+    rejectInFlight(new Error("stale HID++ timeout"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readLogoRgb).toHaveBeenCalledTimes(2);
+    expect(anim.currentTime).toBeCloseTo(2000, 6);
+
+    // Normal poll cadence resumes after recovery.
+    await vi.advanceTimersByTimeAsync(LIVE_RGB_POLL_MS);
+    expect(readLogoRgb).toHaveBeenCalledTimes(3);
+    expect(anim.currentTime).toBeCloseTo(4000, 6);
+    stop();
+
+    // Visibility resume during pending backoff polls immediately.
+    const resumeTarget = mockAnimatedElement(0);
+    const readResume = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error("transient"))
+      .mockResolvedValue("#00ffff"); // 3000ms
+
+    const stopResume = startLiveCycleSync({
+      element: resumeTarget.element,
+      periodMs: 6000,
+      readLogoRgb: readResume,
+      isTauriRuntime: () => true,
+      reducedMotion: () => false,
+      now: () => 0,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readResume).toHaveBeenCalledTimes(1);
+
+    setDocumentHidden(true);
+    setDocumentHidden(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readResume).toHaveBeenCalledTimes(2);
+    expect(resumeTarget.anim.currentTime).toBeCloseTo(3000, 6);
+    stopResume();
+
+    // Manual cleanup during pending backoff stops all future retries.
+    const cleanupTarget = mockAnimatedElement(100);
+    const readFail = vi.fn<() => Promise<string | null>>().mockRejectedValue(new Error("transient"));
+    const stopCleanup = startLiveCycleSync({
+      element: cleanupTarget.element,
+      periodMs: 6000,
+      readLogoRgb: readFail,
       isTauriRuntime: () => true,
       reducedMotion: () => false,
     });
-    await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(LIVE_RGB_POLL_MS * 3);
-    expect(readErr).toHaveBeenCalledTimes(1);
-    expect(failed.anim.currentTime).toBe(700);
-    stopErr();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readFail).toHaveBeenCalledTimes(1);
+
+    stopCleanup();
+    await vi.advanceTimersByTimeAsync(LIVE_RGB_MAX_BACKOFF_MS * 2);
+    setDocumentHidden(true);
+    setDocumentHidden(false);
+    await vi.advanceTimersByTimeAsync(LIVE_RGB_POLL_MS);
+    expect(readFail).toHaveBeenCalledTimes(1);
+    expect(cleanupTarget.anim.currentTime).toBe(100);
   });
 });

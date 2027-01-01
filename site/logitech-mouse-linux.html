@@ -55,7 +55,7 @@
         <div class="hero-cols">
           <div class="alt-text">
             <h1>Configure a Logitech gaming mouse on Linux: DPI, buttons and lighting</h1>
-            <p class="lead">Logitech G HUB has no Linux version. Once Linux USB permissions are set up, PeriHub lets you configure DPI, buttons and lighting on supported <b>Logitech G mice</b> and save changes to <a href="%%ROOT%%logitech-onboard-memory.html">the mouse's onboard memory</a>. Below is what is tested on Linux today, what depends on the mouse's memory format, and how PeriHub differs from Solaar and Piper.</p>
+            <p class="lead">Logitech G HUB has no Linux version. For a wired <a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a>, set up USB permissions, reconnect the mouse and open PeriHub. You can save DPI levels and button assignments to <a href="%%ROOT%%logitech-onboard-memory.html">onboard memory</a>. Using a receiver? Check your model and profile format below before saving.</p>
             <!--include get-->
           </div>
           <figure class="shot alt-shot"><img src="%%ROOT%%screenshots/mouse-dpi.png" width="1160" height="780" alt="PeriHub showing the five onboard profiles of a Logitech G502 HERO and its DPI levels"><figcaption>G502 HERO: profiles and DPI levels, in the same window on Windows and on Linux</figcaption></figure>
@@ -113,10 +113,10 @@
     <section class="alt-sec alt-why">
       <div class="wrap">
         <div class="why-cols">
-          <h2>G HUB has no Linux version</h2>
+          <h2>USB cable vs receiver on Linux</h2>
           <div class="why-text">
-            <p>On Linux a Logitech mouse moves the pointer straight away. Changing its DPI steps, remapping the side buttons or choosing a light colour needs a tool that talks to the mouse's own settings, and Logitech's G HUB has no Linux version.</p>
-            <p>PeriHub was started by a G502 HERO owner who moved their gaming PC to Linux. The same app runs on Windows, and settings saved in the mouse follow it to any PC.</p>
+            <p>A working pointer does not mean PeriHub can read your profiles. If your wired mouse moves but the app cannot see it, check the udev rule and reconnect the cable.</p>
+            <p>For LIGHTSPEED, check the profile format and make sure the battery is at least 15% charged before saving. A Unifying receiver needs a separate udev rule. On MX mice without onboard profiles, PeriHub must keep running to manage the settings.</p>
           </div>
         </div>
       </div>

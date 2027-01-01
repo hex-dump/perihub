@@ -2,12 +2,12 @@
 //! models (Kreo Swarm, AULA F75/F99/F87 Pro, LEOBOG Hi75C Pro, Redragon K686 Eisa Pro and others).
 //!
 //! Written from `docs/protocols/sinowealth-keyboard-10c.md` alone (facts from OpenRGB commit `be4e3c0`,
-//! GPL-2.0-or-later, no code copied, and the descriptors reported in issue #558). Nobody has tried one with PeriHub
-//! yet.
+//! GPL-2.0-or-later, and aula-rgb-controller commit `3d73b1b`, GPL-3.0, no code copied, plus issues #558 and #610).
 //!
 //! PeriHub is strictly read-only on this keyboard: it sends only the identification request on feature report `0x06`
-//! (`Effect::Read`) and reads back the 520-byte answer to show the model id byte at index `13`. The streaming direct
-//! lighting write documented in OpenRGB has no read-back and is not implemented or listed in `commands()`.
+//! (`Effect::Read`) and reads back the 14-byte answer (or 520-byte padded answer) to show the model id byte at index
+//! `13`. The streaming direct lighting write documented in OpenRGB has no read-back and is not implemented or listed in
+//! `commands()`.
 //!
 //! On Linux these keyboards are not opened: interface 1 also carries what is typed (report id `04`, see
 //! `peripheral::opened_on_linux`).
@@ -26,6 +26,9 @@ const USAGE: u16 = 0x0001;
 /// Feature report used for identification, and its length including the report id byte.
 const REPORT_ID: u8 = 0x06;
 const LENGTH: usize = 520;
+/// Identification response length returned by `GET_REPORT` on Windows and in USB captures:
+/// the 8-byte header followed by the 6-byte payload requested by byte 6 (`0x06`).
+const RESPONSE_LENGTH: usize = 14;
 
 /// Read-only identification request prefix (followed by zeros up to `LENGTH` bytes).
 const IDENTIFY_PREFIX: [u8; 7] = [REPORT_ID, 0x82, 0x01, 0x00, 0x01, 0x00, 0x06];
@@ -87,7 +90,10 @@ struct Identification {
 
 impl Identification {
     fn parse(answer: &[u8]) -> Option<Self> {
-        let valid = answer.len() == LENGTH && answer[0] == REPORT_ID && answer[1..].iter().any(|&b| b != 0);
+        let valid = (answer.len() == RESPONSE_LENGTH || answer.len() == LENGTH)
+            && answer[0] == REPORT_ID
+            && answer[1] == IDENTIFY_PREFIX[1]
+            && answer[2..].iter().any(|&b| b != 0);
         valid.then_some(Self { model_id: answer[MODEL_ID_INDEX] })
     }
 
@@ -115,7 +121,7 @@ impl Driver for SinowealthKeyboard10c {
     }
 
     fn source(&self) -> &'static str {
-        "OpenRGB (GPL-2.0-or-later, facts only) and issue #558"
+        "OpenRGB (GPL-2.0-or-later, facts only), aula-rgb-controller (GPL-3.0, facts only), and issues #558 and #610"
     }
 
     fn profiles(&self) -> u8 {
@@ -151,7 +157,7 @@ impl Driver for SinowealthKeyboard10c {
             }
             let mut answer = [0u8; LENGTH];
             match io.read_numbered(REPORT_ID, &mut answer) {
-                Ok(LENGTH) => match Identification::parse(&answer) {
+                Ok(n) if n == RESPONSE_LENGTH || n == LENGTH => match Identification::parse(&answer[..n]) {
                     Some(id) => return Ok(Reading { details: id.details(), ..Default::default() }),
                     None => refused = None,
                 },
@@ -322,14 +328,32 @@ mod tests {
     }
 
     #[test]
+    fn fourteen_byte_windows_answer_is_accepted() {
+        let short = [0x06, 0x82, 0x01, 0x00, 0x01, 0x00, 0x06, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x41];
+        let (hid, log) = keyboard(VENDOR_06, move |_| Some(short.to_vec()));
+        let task = open(&hid);
+        assert_eq!(task.info.problem, None);
+        assert!(!task.info.editable && !task.info.can_save);
+        assert_eq!(
+            task.info.details,
+            [("Model ID".into(), "0x41".into()), ("Detected model".into(), "unknown (0x41)".into())]
+        );
+        assert_eq!(log.lock().unwrap().1, [REPORT_ID]);
+    }
+
+    #[test]
     fn malformed_or_wrong_id_answers_are_refused_safely() {
         type Damage = fn(&mut Vec<u8>);
-        let cases: [(&str, Damage); 5] = [
+        let cases: [(&str, Damage); 9] = [
             ("short", |r| r.truncate(12)),
+            ("13 bytes", |r| r.truncate(RESPONSE_LENGTH - 1)),
+            ("15 bytes", |r| r.truncate(RESPONSE_LENGTH + 1)),
             ("one byte short", |r| r.truncate(LENGTH - 1)),
             ("one byte long", |r| r.push(0)),
             ("wrong report id", |r| r[0] = 0x05),
+            ("wrong command byte", |r| r[1] = 0x84),
             ("all zeros after id", |r| r[1..].fill(0)),
+            ("all zeros after command", |r| r[2..].fill(0)),
         ];
         for (name, damage) in cases {
             let mut bad = answer_with_model(0xCD);

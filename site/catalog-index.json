@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 422,
-    "records": 458,
-    "usb_ids": 511,
+    "models": 425,
+    "records": 461,
+    "usb_ids": 514,
     "brands": 19
   },
   "models": [
@@ -3283,6 +3283,45 @@
       ]
     },
     {
+      "id": "corsair-k95-rgb",
+      "brand": "Corsair",
+      "name": "K95 RGB",
+      "full_name": "Corsair K95 RGB",
+      "aliases": [
+        "K95RGB"
+      ],
+      "kind": "keyboard",
+      "family": "k70-rgb-mk2",
+      "page": "devices/corsair-k95-rgb.html",
+      "level": "read_only",
+      "ids": [
+        "1b1c:1b11"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1b1c:1b11"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 1,
+            "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
       "id": "corsair-k95-rgb-platinum-xt",
       "brand": "Corsair",
       "name": "K95 RGB PLATINUM XT",
@@ -4204,7 +4243,7 @@
       "kind": "mouse",
       "family": "corsair-mouse",
       "page": "devices/corsair-scimitar-rgb-elite.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1b1c:1be3"
       ],
@@ -4221,9 +4260,16 @@
             "interface": 1,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "Luminous-Lua",
+            "issue": 375,
+            "confirmed_ids": [
+              "1b1c:1be3"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
@@ -4416,6 +4462,46 @@
             "kind": "interface",
             "interface": 2,
             "open_by_default": true
+          },
+          "level": "read_only",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "not_applicable",
+            "readback": "not_applicable",
+            "persistence_after_replug": "not_applicable",
+            "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evision-magegee-mk-axe",
+      "brand": "EVision",
+      "name": "MageGee MK-AXE",
+      "full_name": "EVision MageGee MK-AXE",
+      "aliases": [
+        "EVision MageGee MK AXE",
+        "MageGee MK AXE",
+        "MageGeeMKAXE"
+      ],
+      "kind": "keyboard",
+      "family": "evision",
+      "page": "devices/evision-magegee-mk-axe.html",
+      "level": "read_only",
+      "ids": [
+        "320f:50c4"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "320f:50c4"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "closed",
+            "open_by_default": false
           },
           "level": "read_only",
           "feature_evidence": {
@@ -7321,7 +7407,7 @@
       "kind": "keyboard",
       "family": "logitech-direct",
       "page": "devices/logitech-g915.html",
-      "level": "read_only",
+      "level": "experimental",
       "ids": [
         "046d:c33e"
       ],
@@ -7334,16 +7420,17 @@
             "usb"
           ],
           "linux": {
-            "kind": "closed",
-            "open_by_default": false
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
           },
-          "level": "read_only",
+          "level": "experimental",
           "feature_evidence": {
             "read": "supported_by_driver",
-            "write_observed": "not_applicable",
-            "readback": "not_applicable",
-            "persistence_after_replug": "not_applicable",
-            "restore": "not_applicable"
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]
@@ -8083,6 +8170,50 @@
             "readback": "not_applicable",
             "persistence_after_replug": "not_applicable",
             "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-pro-x2-superstrike",
+      "brand": "Logitech",
+      "name": "PRO X2 SUPERSTRIKE",
+      "full_name": "Logitech PRO X2 SUPERSTRIKE",
+      "aliases": [
+        "Logitech PRO X2 SUPERSTRIKE LIGHTSPEED",
+        "PRO X2 SUPERSTRIKE LIGHTSPEED",
+        "PROX2SUPERSTRIKE"
+      ],
+      "kind": "mouse",
+      "family": "logitech-onboard",
+      "page": "devices/logitech-pro-x2-superstrike.html",
+      "level": "by_memory_format",
+      "ids": [
+        "046d:40bd",
+        "046d:c0a8",
+        "40bd"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c0a8"
+          ],
+          "wireless_id": "40bd",
+          "transports": [
+            "lightspeed_receiver",
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]

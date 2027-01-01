@@ -8,6 +8,7 @@
   } from "../lib/api";
   import { buttonNames, action, colorName, describe } from "../lib/g300";
   import { g300Test } from "../lib/testReport";
+  import Back from "../components/Back.svelte";
   import Status from "../components/Status.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
@@ -125,6 +126,7 @@
 </script>
 
 <header class="page-head">
+  <Back />
   <h1>{t("mouse.g300.title")}</h1>
   {#if info && !info.editable}<Status kind="readonly" label={t("mouse.page.readOnly")} chip />{/if}
 </header>

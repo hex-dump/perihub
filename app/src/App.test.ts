@@ -6,16 +6,33 @@ const calls = vi.hoisted(() => ({}) as Record<string, ReturnType<typeof vi.fn>>)
 const api = vi.hoisted(
   () => new Proxy({}, { get: (_, name: string) => calls[name] ?? (() => new Promise(() => {})) }),
 );
-vi.mock("./lib/api", async (original) => ({ ...(await original<typeof import("./lib/api")>()), api }));
-vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.8.0" }));
-vi.mock("virtual:perihub-release-notes", () => ({
-  default: {
-    version: "0.8.0",
-    date: "2026-11-12",
-    summary: "A new look.",
-    sections: [{ name: "Fixed", titles: ["Something fixed"] }],
-  },
+const appVersion = vi.hoisted(() => ({ value: "0.8.0" }));
+const releaseNotes = vi.hoisted(() => ({
+  version: "0.8.0",
+  date: "2026-11-12",
+  summary: "A new look.",
+  sections: [{ name: "Fixed", titles: ["Something fixed"] }],
 }));
+vi.mock("./lib/api", async (original) => ({ ...(await original<typeof import("./lib/api")>()), api }));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => appVersion.value }));
+vi.mock("virtual:perihub-release-notes", () => ({ default: releaseNotes }));
+vi.mock("./components/NewYearLetter.svelte", async () => {
+  const { onDestroy } = await import("svelte");
+  return {
+    default: (anchor: Comment, props: { onclose?: () => void }) => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      dialog.setAttribute("aria-label", "New Year Letter 2027");
+      const close = document.createElement("button");
+      close.textContent = "Close letter";
+      close.addEventListener("click", () => props.onclose?.());
+      dialog.append(close);
+      anchor.parentNode?.insertBefore(dialog, anchor);
+      onDestroy(() => dialog.remove());
+    },
+  };
+});
 // jsdom has no matchMedia, which svelte/motion reads when the keyboard page is imported.
 vi.hoisted(() => {
   window.matchMedia ??= ((query: string) =>
@@ -65,20 +82,30 @@ const ite: ReportDevice = {
 };
 
 const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
-const nav = () => document.querySelector("nav") as HTMLElement;
+/** The first screen, with a card for each device. */
+const main = () => screen.getByRole("main");
+/** Opens a page from the Tools of the bar. */
+const openTool = async (name: string) => {
+  await fireEvent.click(screen.getByRole("button", { name: "Tools" }));
+  await fireEvent.click(screen.getByRole("button", { name }));
+  await wait();
+};
 
 beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers();
+  appVersion.value = "0.8.0";
+  releaseNotes.version = "0.8.0";
   for (const name of Object.keys(calls)) delete calls[name];
   calls.devicesForReport = vi.fn(async () => [ite]);
-  calls.appSettings = vi.fn(async () => ({ system: "linux x86_64" }));
+  calls.appSettings = vi.fn(async () => ({ system: "linux x86_64", package_manager: null }));
   calls.githubSubmitReport = vi.fn(async () => ({ number: 1, url: "https://github.com/hex-dump/perihub/issues/1", commented: false }));
   location.hash = "";
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -120,18 +147,198 @@ describe("What's new", () => {
   });
 });
 
-describe("Sidebar", () => {
+describe("New Year 2027 letter", () => {
+  const setVisibility = (hidden: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: hidden ? "hidden" : "visible",
+    });
+  };
+
+  afterEach(() => {
+    setVisibility(false);
+  });
+
+  it("replaces automatic What's New once on update to 0.21.0 during Jan 1–10 2027, hides updated banner, and never repeats", async () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 30, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+    calls.updateJustInstalled = vi.fn(async () => "0.21.0");
+
+    render(App);
+    await wait();
+
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "New Year Letter 2027" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /What's new/ })).toBeNull();
+    expect(screen.queryByText("PeriHub was updated to 0.21.0.")).toBeNull();
+
+    (screen.getByRole("button", { name: "Close letter" }) as HTMLButtonElement).click();
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("PeriHub was updated to 0.21.0.")).toBeNull();
+
+    // Downgrade to 0.20.0 then upgrade back to 0.21.0 must not repeat the letter
+    cleanup();
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+  });
+
+  it("defers during hidden and unfocused startup until visible and focused, then cleans up listeners", async () => {
+    vi.setSystemTime(new Date(2027, 0, 5, 10, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+
+    let focused = false;
+    setVisibility(true);
+    vi.spyOn(document, "hasFocus").mockImplementation(() => focused);
+    const removeDocSpy = vi.spyOn(document, "removeEventListener");
+    const removeWinSpy = vi.spyOn(window, "removeEventListener");
+
+    render(App);
+    await wait();
+
+    // Hidden + unfocused: deferred, once flag not yet persisted
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBeNull();
+
+    // Visible but still unfocused: still deferred
+    setVisibility(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Focused + visible: shown once and listeners removed
+    focused = true;
+    window.dispatchEvent(new Event("focus"));
+    await wait();
+    expect(screen.getByRole("dialog", { name: "New Year Letter 2027" })).toBeTruthy();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBe("1");
+    expect(removeDocSpy).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+    expect(removeWinSpy).toHaveBeenCalledWith("focus", expect.any(Function));
+  });
+
+  it("defers while another blocking dialog is open and shows once it closes", async () => {
+    vi.setSystemTime(new Date(2027, 0, 10, 23, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+
+    const blocker = document.createElement("div");
+    blocker.setAttribute("role", "alertdialog");
+    document.body.append(blocker);
+
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBeNull();
+
+    blocker.remove();
+    await wait();
+    expect(screen.getByRole("dialog", { name: "New Year Letter 2027" })).toBeTruthy();
+  });
+
+  it("cleans up deferred listeners on unmount without persisting the once flag", async () => {
+    vi.setSystemTime(new Date(2027, 0, 2, 12, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+
+    setVisibility(true);
+    const removeDocSpy = vi.spyOn(document, "removeEventListener");
+    const removeWinSpy = vi.spyOn(window, "removeEventListener");
+
+    const { unmount } = render(App);
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    unmount();
+    expect(removeDocSpy).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+    expect(removeWinSpy).toHaveBeenCalledWith("focus", expect.any(Function));
+
+    setVisibility(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    await wait();
+    expect(localStorage.getItem("perihub.newYearLetter2027Seen")).toBeNull();
+  });
+
+  it("excludes Microsoft Store and fails closed when appSettings rejects or omits package_manager, falling back to What's New", async () => {
+    vi.setSystemTime(new Date(2027, 0, 3, 12, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    calls.status = vi.fn(async () => empty());
+
+    // Microsoft Store install -> fallback to What's New
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.appSettings = vi.fn(async () => ({ system: "windows x86_64", package_manager: "Microsoft Store" }));
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "What's new in PeriHub 0.21.0" })).toBeTruthy();
+    cleanup();
+
+    // Failed appSettings -> fail closed -> fallback to What's New
+    localStorage.clear();
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.appSettings = vi.fn(async () => {
+      throw new Error("unavailable");
+    });
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "What's new in PeriHub 0.21.0" })).toBeTruthy();
+    cleanup();
+
+    // Missing package_manager -> fail closed -> fallback to What's New
+    localStorage.clear();
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.appSettings = vi.fn(async () => ({ system: "windows x86_64" }));
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog", { name: "New Year Letter 2027" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "What's new in PeriHub 0.21.0" })).toBeTruthy();
+  });
+
+  it("skips showing any dialog when storage errors occur", async () => {
+    vi.setSystemTime(new Date(2027, 0, 4, 12, 0, 0));
+    appVersion.value = "0.21.0";
+    releaseNotes.version = "0.21.0";
+    localStorage.setItem("perihub.lastSeenVersion", "0.20.0");
+    calls.status = vi.fn(async () => empty());
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+
+    render(App);
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("First screen", () => {
   it("hides what belongs to the kind of device that is off, and says so when nothing is left", async () => {
     calls.status = vi.fn(async () => ({ ...empty(), uses: { mouse: true, keyboard: false } }));
     const first = render(App);
     await wait();
     expect(screen.queryByRole("button", { name: "Game lighting" })).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Tools" }));
     expect(screen.getByRole("button", { name: "Mouse tester" })).toBeTruthy();
     expect(screen.getByText("The keyboard is turned off in Settings.")).toBeTruthy();
     first.unmount();
     calls.status = vi.fn(async () => ({ ...empty(), uses: { mouse: false, keyboard: false } }));
     render(App);
     await wait();
+    await fireEvent.click(screen.getByRole("button", { name: "Tools" }));
     expect(screen.queryByRole("button", { name: "Mouse tester" })).toBeNull();
     location.hash = "report";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -201,8 +408,8 @@ describe("Sidebar", () => {
     calls.status = vi.fn(() => new Promise(() => {}));
     render(App);
     await wait();
-    expect(nav().textContent).not.toContain("Send a report");
-    expect(nav().textContent).not.toContain("Apex 3 TKL");
+    expect(main().textContent).not.toContain("Send a report");
+    expect(main().textContent).not.toContain("Apex 3 TKL");
   });
 
   // The backend answers get_status at once, with empty lists, before its first pass has looked at devices.
@@ -214,15 +421,14 @@ describe("Sidebar", () => {
       send = handler;
       return () => {};
     });
-    location.hash = "#report";
     render(App);
     await wait();
-    expect(nav().textContent).not.toContain("Send a report");
+    expect(main().textContent).not.toContain("Send a report");
     expect(screen.queryByRole("heading", { name: "Send a report for your device" })).toBeNull();
     expect(document.body.textContent).not.toContain("found no mouse or keyboard");
     send({ ...empty(), mouse_asleep: "G502 X PLUS" });
     await wait();
-    expect(nav().textContent).toContain("G502 X PLUS");
+    expect(main().textContent).toContain("G502 X PLUS");
     location.hash = "";
   });
 
@@ -230,9 +436,9 @@ describe("Sidebar", () => {
     calls.status = vi.fn(async () => empty());
     render(App);
     await wait();
-    expect(nav().textContent).toContain("Send a report");
-    expect(nav().textContent).not.toContain("Apex 3 TKL");
-    expect(nav().textContent).not.toContain("Logitech mouse");
+    expect(main().textContent).toContain("Send a report");
+    expect(main().textContent).not.toContain("Apex 3 TKL");
+    expect(main().textContent).not.toContain("Logitech mouse");
     expect(screen.getByRole("heading", { name: "Send a report for your device" })).toBeTruthy();
     expect(await screen.findByText("ITE Device")).toBeTruthy();
   });
@@ -258,19 +464,22 @@ describe("Sidebar", () => {
     calls.status = vi.fn(async () => ({ ...empty(), mouse_asleep: "G502 X PLUS" }));
     render(App);
     await wait();
-    expect(nav().textContent).toContain("G502 X PLUS");
-    expect(nav().textContent).toContain("Asleep");
-    expect(nav().textContent).not.toContain("Apex 3 TKL");
-    expect(nav().textContent).not.toContain("Send a report");
-    expect(location.hash).toBe("");
+    expect(main().textContent).toContain("G502 X PLUS");
+    expect(main().textContent).toContain("Asleep");
+    expect(main().textContent).not.toContain("Apex 3 TKL");
+    expect(main().textContent).not.toContain("Send a report");
+    await fireEvent.click(screen.getByRole("button", { name: /G502 X PLUS/ }));
+    expect(location.hash).toBe("#mouse");
+    expect(screen.getByRole("heading", { name: "Logitech G502 X PLUS" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Devices" }).getAttribute("href")).toBe("#devices");
   });
 
   it("lists a device that is there but could not be opened, with why on its page", async () => {
     calls.status = vi.fn(async () => ({ ...empty(), keyboard_error: "permission denied" }));
     render(App);
     await wait();
-    expect(nav().textContent).toContain("Apex 3 TKL");
-    expect(nav().textContent).toContain("Not opened");
+    expect(main().textContent).toContain("Apex 3 TKL");
+    expect(main().textContent).toContain("Not opened");
   });
 
   it("shows each device's state with an icon and a word, never the connected look for experimental support", async () => {
@@ -296,13 +505,13 @@ describe("Sidebar", () => {
     }));
     render(App);
     await wait();
-    const states = [...nav().querySelectorAll(".status")].map((s) => [s.getAttribute("data-kind"), s.textContent?.trim()]);
+    const states = [...main().querySelectorAll(".status")].map((s) => [s.getAttribute("data-kind"), s.textContent?.trim()]);
     expect(states).toEqual([
       ["ok", "Connected"],
       ["asleep", "Asleep"],
       ["experimental", "Experimental"],
     ]);
-    for (const s of nav().querySelectorAll(".status")) expect(s.querySelector("svg path")).toBeTruthy();
+    for (const s of main().querySelectorAll(".status")) expect(s.querySelector("svg path")).toBeTruthy();
   });
 
   // Issue #4: a POWERPLAY receiver whose mouse never answered left only "No device found".
@@ -324,8 +533,8 @@ describe("Sidebar", () => {
     calls.status = vi.fn(async () => ({ ...empty(), receivers: [receiver] }));
     render(App);
     await wait();
-    expect(nav().textContent).toContain("Logitech mouse");
-    expect(nav().textContent).not.toContain("Send a report");
+    expect(main().textContent).toContain("Logitech mouse");
+    expect(main().textContent).not.toContain("Send a report");
   });
 
   it("does not add a mouse for a Unifying receiver Linux keeps closed", async () => {
@@ -333,8 +542,8 @@ describe("Sidebar", () => {
     calls.status = vi.fn(async () => ({ ...empty(), receivers: [unifying] }));
     render(App);
     await wait();
-    expect(nav().textContent).not.toContain("Logitech mouse");
-    expect(nav().textContent).toContain("Send a report");
+    expect(main().textContent).not.toContain("Logitech mouse");
+    expect(main().textContent).toContain("Send a report");
   });
 
   it("does not add a mouse for a receiver whose devices have pages of their own", async () => {
@@ -361,8 +570,8 @@ describe("Sidebar", () => {
     calls.status = vi.fn(async () => ({ ...empty(), receivers: [bolt] }));
     render(App);
     await wait();
-    expect(nav().textContent).toContain("Logitech MX Master 3S");
-    expect(nav().textContent).not.toContain("Logitech mouse");
+    expect(main().textContent).toContain("Logitech MX Master 3S");
+    expect(main().textContent).not.toContain("Logitech mouse");
   });
 });
 
@@ -483,12 +692,11 @@ describe("Test report prompt", () => {
     expect(localStorage.getItem("perihub.confirmPrompted")).toBeNull();
   });
 
-  it("opens the wizard from the sidebar without a device picked", async () => {
+  it("opens the wizard from Tools without a device picked", async () => {
     calls.status = vi.fn(async () => ({ ...empty(), mouse: mouse(false), scanned: true }));
     render(App);
     await wait();
-    (screen.getByRole("button", { name: "Test my device" }) as HTMLButtonElement).click();
-    await wait();
+    await openTool("Test my device");
     const choices = screen.getAllByRole("radio");
     expect(choices.every((el) => el.getAttribute("aria-checked") === "false")).toBe(true);
     choices[0].focus();
@@ -582,20 +790,32 @@ describe("Navigation", () => {
   const heading = () => [...document.querySelectorAll("h1")].map((h) => h.textContent);
   const click = (name: RegExp) => (screen.getByRole("button", { name }) as HTMLButtonElement).click();
 
+  it("shows the Logitech brand once when a keyboard already reports it", async () => {
+    const keyboard = { ...kda, name: "Logitech G610" };
+    calls.status = vi.fn(async () => ({ ...empty(), receivers: [{ ...cable, unsupported: [keyboard] }] }));
+    render(App);
+    await wait();
+    expect(screen.getByText("Logitech G610")).toBeTruthy();
+    expect(screen.queryByText(/Logitech Logitech/)).toBeNull();
+  });
+
   it("opens Settings and Test my device from a keyboard on its USB cable, which the wizard lists", async () => {
     calls.status = vi.fn(async () => ({ ...empty(), receivers: [cable] }));
     calls.appSettings = vi.fn(async () => settings);
     calls.logitechLive = vi.fn(async () => ({ battery: null, dpi: null, lighting: null, host: null }));
     render(App);
     await wait();
+    click(/PRO K\/DA/);
+    await wait();
     expect(heading()).toEqual(["Logitech PRO K/DA"]);
     click(/^Settings/);
     await wait();
     expect(heading()).toEqual(["Settings"]);
-    click(/Test my device/);
-    await wait();
+    await openTool("Test my device");
     expect(heading()).toEqual(["Test my device"]);
     expect(screen.getByRole("main").textContent).toContain("Logitech PRO K/DA");
+    click(/^Devices$/);
+    await wait();
     click(/PRO K\/DA/);
     await wait();
     expect(heading()).toEqual(["Logitech PRO K/DA"]);
@@ -611,10 +831,12 @@ describe("Navigation", () => {
     calls.logitechLive = vi.fn(async () => ({ battery: null, dpi: null, lighting: null, host: null }));
     render(App);
     await wait();
-    const side = document.querySelector("nav")?.textContent ?? "";
+    const side = main().textContent ?? "";
     expect(side).toContain("Logitech PRO K/DA");
     expect(side).toContain("Not opened (typing)");
     expect(side).not.toContain("Not answering");
+    click(/PRO K\/DA/);
+    await wait();
     expect(screen.getByRole("main").textContent).toContain("PeriHub leaves it closed to protect what you type.");
     expect(screen.getByRole("main").textContent).not.toContain("not answering");
   });
@@ -630,8 +852,7 @@ describe("Navigation", () => {
     await wait();
     expect(screen.getByRole("alert").textContent).toContain("This page hit an error");
     expect(calls.logInterfaceError).toHaveBeenCalledWith(expect.stringContaining("page settings: TypeError"));
-    click(/Mouse tester/);
-    await wait();
+    await openTool("Mouse tester");
     expect(heading()).toEqual(["Mouse tester"]);
     expect(document.body.textContent).not.toContain("This page hit an error");
   });
@@ -697,5 +918,78 @@ describe("A save test that did not finish", () => {
     await wait();
     const notice = document.querySelector(".save-test-unfinished.warn")?.textContent ?? "";
     expect(notice).toContain("Read-only mode is on: turn it off and PeriHub puts 500 DPI back.");
+  });
+});
+
+describe("Leaving a page", () => {
+  const button = { type: "mouse", button: 1 } as const;
+  const g300 = {
+    product_id: 0xc246, model: "G300", active_profile: 1, active_level: 0, active_raw: "", editable: true, pending_undo: false,
+    profiles: [{
+      number: 1, color: "#ffffff", report_rate_hz: 1000, dpi_levels: [500, 1000], default_level: 0, shift_dpi: null, shift_byte: 0, raw: "",
+      buttons: Array.from({ length: 9 }, () => button),
+    }],
+  };
+  const title = () => document.querySelector("h1")?.textContent;
+  const press = async (name: string | RegExp) => {
+    await fireEvent.click(screen.getByRole("button", { name }));
+    await wait();
+  };
+  // The browser reports a step back through the same event.
+  const goTo = async (hash: string) => {
+    history.replaceState(null, "", hash);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await wait();
+  };
+  async function edit() {
+    calls.status = vi.fn(async () => ({ ...empty(), g300 }));
+    render(App);
+    await wait();
+    await press(/Logitech G300/);
+    await press("Edit");
+    await fireEvent.change(document.querySelector(".editor select")!, { target: { value: "#ff0000" } });
+    await wait();
+  }
+
+  it("asks before unsaved changes are lost, and keeps them when the user stays", async () => {
+    await edit();
+    await openTool("Mouse tester");
+    expect(title()).toBe("Logitech G300");
+    await press("Keep editing");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect((document.querySelector(".editor select") as HTMLSelectElement).value).toBe("#ff0000");
+    await openTool("Mouse tester");
+    await press("Discard");
+    expect(title()).toBe("Mouse tester");
+    // Nothing is unsaved on the next page.
+    await press(/App profiles/);
+    expect(title()).toBe("App profiles");
+  });
+
+  it("makes each page a step of the history", async () => {
+    calls.status = vi.fn(async () => empty());
+    const before = history.length;
+    render(App);
+    await wait();
+    await openTool("Mouse tester");
+    await openTool("Mouse tester");
+    await press(/^Settings/);
+    expect(history.length).toBe(before + 2);
+    await goTo("#tester");
+    expect(title()).toBe("Mouse tester");
+  });
+
+  it("does not let Back lose changes, nor close the question that counts down to an undo", async () => {
+    await edit();
+    await goTo("#tester");
+    expect(title()).toBe("Logitech G300");
+    await press("Keep editing");
+    const keep = document.createElement("div");
+    keep.setAttribute("role", "alertdialog");
+    document.body.append(keep);
+    await goTo("#tester");
+    expect(title()).toBe("Logitech G300");
+    expect(screen.queryByText("Keep editing")).toBeNull();
+    keep.remove();
   });
 });

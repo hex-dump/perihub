@@ -885,12 +885,23 @@ pub fn parse_report_identity(title: &str, body: &str, require_report_markers: bo
     None
 }
 
+impl ReportIdentity {
+    /// Whether this identity is eligible for conservative transport-alias matching
+    /// (non-receiver, non-shared/non-OEM dedicated USB VID:PID, and an `alias_key`).
+    pub fn can_alias_match(&self) -> bool {
+        !self.via_receiver
+            && !matches!(self.kind, Some(ReportKind::Receiver))
+            && self.usb.as_deref().is_some_and(|u| !is_shared_or_oem_usb_id(u))
+            && self.alias_key.is_some()
+    }
+}
+
 /// Returns `true` if `candidate` represents the same retail device as `target`.
 ///
 /// Exact normalized retail model keys match across connections (e.g. USB vs Bluetooth vs receiver).
 /// Conservative transport-alias matching (e.g. `Razer Viper V3 Pro` vs `Razer Viper V3 Pro (Wireless)`)
 /// is only allowed when both reports carry the exact same non-shared, non-OEM, non-receiver VID:PID.
-fn identities_match(target: &ReportIdentity, candidate: &ReportIdentity) -> bool {
+pub(crate) fn identities_match(target: &ReportIdentity, candidate: &ReportIdentity) -> bool {
     if !ReportKind::compatible(target.kind, candidate.kind) {
         return false;
     }

@@ -8,6 +8,7 @@
   import DeviceHead from "../components/DeviceHead.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import Section from "../components/Section.svelte";
+  import DeviceStage from "../components/DeviceStage.svelte";
   import KeepChangesDialog from "../components/KeepChangesDialog.svelte";
   import NoWarranty from "../components/NoWarranty.svelte";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
@@ -352,6 +353,7 @@
     />
   {/if}
 
+  <DeviceStage mouse={info.kind === "mouse"}>
   <div class="dev-grid">
     <div class="dev-col">
       {#if showPerformance}
@@ -439,23 +441,6 @@
         </Section>
       {/if}
 
-      <Section title={t("devices.peripheral.whatRead")}>
-        <dl>
-          <dt>{t("devices.corsair.connection")}</dt><dd>{info.receiver ? t("devices.corsair.receiver") : t("devices.corsair.cable")}</dd>
-          <dt>{t("devices.common.firmware")}</dt><dd>{info.firmware ?? t("devices.common.notRead")}</dd>
-          <!-- What was read is in the heading; only what could not be read is said here. -->
-          {#if !info.polling_hz}<dt>{t("devices.peripheral.pollingRate")}</dt><dd>{t("devices.common.notRead")}</dd>{/if}
-          {#if info.kind === "mouse" && !info.dpi}<dt>{t("devices.corsair.dpi")}</dt><dd>{t("devices.common.notRead")}</dd>{/if}
-          {#if info.receiver && info.battery == null}<dt>{t("devices.common.battery")}</dt><dd>{t("devices.common.notRead")}</dd>{/if}
-          <dt>{t("devices.corsair.leds")}</dt><dd>{info.leds}</dd>
-        </dl>
-        {#if info.read_errors.length}
-          <p class="small muted">{t("devices.corsair.couldNotRead", { errors: info.read_errors.join("; ") })}</p>
-        {/if}
-      </Section>
-    </div>
-
-    <div class="dev-col">
       <Section title={t("devices.peripheral.lighting")} note={t("devices.corsair.sessionNote")}>
         <div class="lighting">
           {#if info.read_only || (info.leds === 0 && info.receiver === info.product_id)}
@@ -505,7 +490,25 @@
         </div>
       </Section>
     </div>
+
+    <div class="dev-col">
+      <Section title={t("devices.peripheral.whatRead")}>
+        <dl>
+          <dt>{t("devices.corsair.connection")}</dt><dd>{info.receiver ? t("devices.corsair.receiver") : t("devices.corsair.cable")}</dd>
+          <dt>{t("devices.common.firmware")}</dt><dd>{info.firmware ?? t("devices.common.notRead")}</dd>
+          <!-- What was read is in the heading; only what could not be read is said here. -->
+          {#if !info.polling_hz}<dt>{t("devices.peripheral.pollingRate")}</dt><dd>{t("devices.common.notRead")}</dd>{/if}
+          {#if info.kind === "mouse" && !info.dpi}<dt>{t("devices.corsair.dpi")}</dt><dd>{t("devices.common.notRead")}</dd>{/if}
+          {#if info.receiver && info.battery == null}<dt>{t("devices.common.battery")}</dt><dd>{t("devices.common.notRead")}</dd>{/if}
+          <dt>{t("devices.corsair.leds")}</dt><dd>{info.leds}</dd>
+        </dl>
+        {#if info.read_errors.length}
+          <p class="small muted">{t("devices.corsair.couldNotRead", { errors: info.read_errors.join("; ") })}</p>
+        {/if}
+      </Section>
+    </div>
   </div>
+  </DeviceStage>
 
   {#if pendingAction}
     <div class="backdrop">

@@ -293,7 +293,57 @@ differs: its startup effect is on (`00 00 01 01 ff 00 81 80 aa ff`, shutdown als
 timers are both `0xffff` (`00 00 00 ff ff ff ff`, never dim or turn off), and `4540` answers `04` (German ISO, matching
 the owner's Windows system layout `04070407`). In the Windows collection list, interface 2 holds only `ff00/0001` and
 `ff00/0002` (no Linux descriptor report yet). PeriHub drives its lights in host mode as on the G515 LS TKL and saves
-startup/shutdown effects and light timers behind the **No warranty** box; no change has been tried on it yet.
+startup/shutdown effects and light timers behind the **No warranty** box.
+
+With PeriHub 0.20.0 on Windows 10 (issue #575), the tester confirmed that all lighting effects, per-key colours (95 keys
+in 6 colours), brightness, and saved startup and shutdown effects work, while reporting two issues with the light timers
+(the keyboard starts with `8071 7 (00): 00 00 00 ff ff ff ff`, both timers `0xffff` = never):
+
+- **Host mode (PeriHub driving the lights):** saving a dim timeout worked, while turning the lights off after the
+  configured timeout did not. In PeriHub, `Host::take` cached `sleep_s` once when host mode started, so saving new
+  timers while host mode was already active left `sleep_after` as `None` (from `0xffff`). `LogitechTask::apply_light_memory`
+  now calls `Host::set_sleep_after` on saves and undos. Re-tested with `test/logitech-8071-timers-575@876a4fd` (Windows
+  x86_64): saving `0.5` min and `0.5` min dimmed abruptly after ~30 s (`0x8071` function 1) and sent `0x8071` function 8
+  (`01 03 00`) 30 s later (`21:55:00` to `21:55:30`, `idle notices 2`), turning the lights off with a slow fade-out.
+  However, the timers did not survive unplug/replug, and the tester also reported both *Never* checkboxes coming back
+  after restarting PeriHub or toggling lighting control off/on. Note that Report 1 still prints the connect-time
+  `8071 7 (00): 00 00 00 ff ff ff ff` (and `receiverTest` did not print updated `live.light_memory` separately), and
+  toggling host mode in the UI neither kills the worker nor re-reads `0x8071` function 7 in PeriHub.
+- **Device mode (the keyboard driving its own lights):** in 0.20.0, setting only *Dim after* (`[T, 0xffff]`) turned the
+  lights off immediately with no dimming, while setting only *Then turn off after* (`[0xffff, T]`) dimmed the keyboard
+  first and then slowly faded the lights out. Re-tested with `test/logitech-8071-timers-575@876a4fd` with both timers set
+  to `0.5` min (`[30, 30]`): the lights turned off directly after ~30 s without dimming. That worked while PeriHub was
+  not running, and did not survive unplug/replug. PeriHub writes `0x8071` function 7 per the specification (bytes 3–4
+  `rgbNoActTimeoutToPSave`, bytes 5–6 `rgbNoActTimeoutToOff`, `0xffff` = never), matching Solaar, `logirgb`,
+  `logi-ghub-linux` and the issue #30 G HUB captures, and reads it back. Because `nvCapabilities` is `0x0063` (with
+  `0x0020` ramp-down to off and without `0x0010` active dimming) and no G HUB USB capture exists for `046d:c358`,
+  PeriHub does not swap or alter those bytes.
+
+## What a PRO X RAPID answered on its cable (issue #146, 2026-12-29, Windows)
+
+The PRO X RAPID (`046d:c35b`, firmware `BL2 41.02.0015, U1 70.04.0020`, HID++ `4.2` at index `ff`, tested read-only
+with PeriHub `0.15.0` test build `codex/logitech-diagnostics@5baac1e` on Windows; 0 writes sent, 0 refused) reports
+`8071 v4`, `8081 v0`, `8040 v0`, `8101 v0`, `4523 v1`, `4540 v1`, `1b05 v1`, `1b08 v0`, `1b10 v0` and `8051 v0`. It
+does **not** advertise `0x8060`/`0x8061` (no polling rates reported over HID++), G-key features (`0x8010`/`0x8020`/`0x8030`),
+or onboard profiles (`0x8100`). Note that the test ran through two USB hubs with the `lghub_updater` service still
+running, and the owner confirmed the model name while marking firmware and brightness comparisons as unsure.
+
+| Call | Reply (trailing zeros left out) | Reading |
+|---|---|---|
+| 8040 0 | `00 64 05 03` | maximum 100, 5 levels, no separate on/off |
+| 8071 0 `ff ff 00` | `ff 00 01 00 22 00 06 04` | 1 zone; `nvCapabilities 0x0022` (no `0x0001` startup effect, no `0x0040` shutdown effect); `extCapabilities 0x0006`; 4 multi-zone effects |
+| 8071 0 `00 ff 00` | `00 00 00 01 06` | zone 0: location 1 (keys), 6 effects |
+| 8071 0 `00 01..05 00` | ids `0x01`, `0x0a`, `0x15`, `0x16`, `0x17` (plus `0x00` off) | fixed colour, breathing, cycle, wave, ripple |
+| 8071 3 `00 00 01`, `00 00 40` | `invalid argument (0x02)` | consistent with `nvCapabilities 0x0022` (neither startup nor shutdown effect supported) |
+| 8071 7 `00` | `00` | 1-byte reply (not the 7-byte light timers reply) |
+| 8081 0 pages 0–2 | page 0 `00 00 ff ff ff ff ff ff ff ff ff ff 00 00 fe ff`; page 1 `00 01 00 00 00 00 40 0f`; page 2 `00 02 00 00 00 40` | 100 keys: `1-79,97-111,150,152-155,254` |
+| 4540 0 | `02` | observed with Windows system layout `04090409` (US ANSI); physical layout not yet explicitly confirmed by the owner |
+| 8101 0, 8101 6 `00` | `01 02 00 80 05 80 7f 7f 07 14 ff ff ff 20 03 07`; `01 00 01` | profile management info and mode |
+| 1b10 0, 1b05 0, 8051 0 | `80`; `01 00 05 80 05 80 7f 01`; `03 ff 03` | control list size, full key customization info, modifiers |
+
+The PRO X RAPID stays strictly read-only (`drive: false` in `crates/perihub-core/src/hidpp/direct.rs`) because its
+`0x8071 v4` replies differ from the G515 TKL (`nvCapabilities 0x0022` and 1-byte `8071 7 (00)`). Actuation points,
+rapid trigger and key priority still have no public documentation or G HUB capture.
 
 ## Saving what a keyboard keeps (experimental)
 
@@ -317,8 +367,11 @@ No warranty box (asked once per model, with its own words) and with the 15-secon
 - Never written: the demo mode (0x0002), ramp-down to off (0x20) and active dimming (0x10) capabilities, effects with persistence
   other than RAM, the zone effects ("persistency not supported" here), function 9 (shutdown).
 
-**Unconfirmed, until a tester presses the button**: that the G515 keeps what function 3 and 7 write across a power cycle (the
+**Unconfirmed**: that the other G515 and G915 X models keep what functions 3 and 7 write across a power cycle (the
 specification says it does: "non-volatile capability"), and that function 7's flags stay `00 00` with a non-default value.
+On the wired G515 TKL (`046d:c358`, firmware `U1 67.01.0008`, issue #575), `0x8071` function 7 passed immediate
+read-back and took effect while PeriHub was closed, yet did **not** survive unplug/replug (reverting to `0xffff / 0xffff`);
+function 3 (startup/shutdown) was observed with changed state across separate reports (`on` -> `off` -> `on`).
 
 ## 0x8101, 0x4523, 0x8051, 0x1b05, 0x1b10: only function 0
 
@@ -451,3 +504,30 @@ PeriHub 0.17.0, firmware U1 31.02.0018 and BOT 84.00.0003, HID++ 4.2 at index `f
 | 4540 0 | `04` | the code of a German G915 X LS; the system layout on Linux was German. The owner was not asked the shape |
 
 Still open: whether the claim `01 03 06`, host mode, the effects, the colours per key and the G keys work on it.
+
+### What a G915 answered on its cable (`046d:c33e`, Linux)
+
+Firmware BOT 77.03.0041 and MPK 09.04.0042, HID++ 4.2 at index `ff` (same unit, wireless id `407c`
+and Bluetooth id `b354` as over LIGHTSPEED). Interface 2 holds only HID++ (`ff00/0001` report id `10` with 6 data bytes,
+`ff00/0002` report id `11` with 19 data bytes), with no typing collection.
+
+| Call | Reply or reading |
+|---|---|
+| features | 0x8010, 0x8020, 0x8030, 0x8040, 0x8060, 0x8071 v0, 0x8081 v2, 0x8100, 0x4540 |
+| 8040 0 | `00 64 05 03` (maximum 100, 5 levels) |
+| 8071 0 `00 ff 00`, `01 ff 00` | zone 0 location 2 (logo), 4 effects; zone 1 location 1 (keys), 7 effects |
+| 8071 effects | logo: off, 0x01, 0x03, 0x0a; keys: off, 0x01, 0x0a, 0x03, 0x04, 0x0b, 0x0c |
+| 8071 3 `00 00 01`, `00 00 40` | error 2 (invalid argument, same as issue #157) |
+| 8071 7 `00` | `00 00 00 00 3c 01 2c` (60 s to dim, off 300 s later) |
+| 8081 0 pages 0–2 | 122 keys: 1–111, 153, 155–158, 180–184 (G1–G5), 210 (logo) |
+| 8010, 8020, 8030 | 5 G keys, 3 M keys, MR |
+| 8100 | profile format 4, 16 sectors of 255 bytes, 3 profiles, mode 1 |
+| 4540 0 | `01` (US ANSI) |
+
+Verified over interface 2 on Linux:
+- G key diversion (`0x8010` function 2 `01`), M1 LED (`0x8020` function 1 `01`), and G/M/MR notifications.
+- Host-mode lighting protocol replies: `0x8100` mode switch (`02` / `01` with read-back), `0x8071` claim/release
+  (`01 03 06` / `01 00 00` with read-back), `0x8071` function 8 `POWER_FULL`, `0x8071` function 1 fixed colour in RAM
+  for zones 0 and 1, and `0x8081` per-key writes (functions 6 and 7).
+- Running the patched PeriHub binary end-to-end on Linux connects to `046d:c33e` on interface 2, matches the existing
+  G915 config, and logs `PeriHub gets the G keys`.

@@ -350,6 +350,11 @@
           "level": "by_memory_format"
         },
         {
+          "name": "PRO X2 SUPERSTRIKE",
+          "kind": "mouse",
+          "level": "by_memory_format"
+        },
+        {
           "name": "G304 X LIGHTSPEED",
           "kind": "mouse",
           "level": "by_memory_format"
@@ -437,7 +442,7 @@
         {
           "name": "G915",
           "kind": "keyboard",
-          "level": "read_only"
+          "level": "experimental"
         },
         {
           "name": "G915 TKL",
@@ -637,7 +642,7 @@
         {
           "name": "SCIMITAR RGB ELITE",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "M55",
@@ -763,6 +768,11 @@
           "name": "MAKR 75",
           "kind": "keyboard",
           "level": "experimental"
+        },
+        {
+          "name": "K95 RGB",
+          "kind": "keyboard",
+          "level": "read_only"
         },
         {
           "name": "K55 RGB",
@@ -2021,6 +2031,11 @@
         },
         {
           "name": "RGB keyboard 320f 5084",
+          "kind": "keyboard",
+          "level": "read_only"
+        },
+        {
+          "name": "MageGee MK-AXE",
           "kind": "keyboard",
           "level": "read_only"
         },

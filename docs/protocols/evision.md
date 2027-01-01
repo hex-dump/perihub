@@ -130,9 +130,10 @@ before any write, and names each entry by what it held then), so a key cannot be
 is changed. Two more copies of the table (at `2c0` and `4c0`) have an unknown purpose. An entry of any other shape is not
 described by any source: the test report prints the bytes of those, grouped, to tell what they are.
 
-**A second form of the key table**, described by no source, seen on two `320f:505b` (issues #220 and #341): `20` where
+**A second form of the key table**, described by no source, seen on two `320f:505b` (issues #220 and #341) and a
+MageGee MK-AXE `320f:50c4` (issue #643): `20` where
 the documented form has `02`, with the modifier bits in the middle byte and the usage in the last (`20 00 29` Esc,
-`20 02 00` left Shift), `30 lo hi` for a media usage, `a0 01 00` where the documented table has its Fn entry, `20 00 00`
+`20 02 00` left Shift), `30 lo hi` for a media usage, `a0 01 00` (`a0 01 01` on the MK-AXE) where the documented table has its Fn entry, `20 00 00`
 empty, and the same `d0 a2 NN` entries. That reading comes from the keyboards' own answers only: entry by entry, the
 table of #341 is the table of the Glorious GMMK TKL of issue #218 (documented form) with those bytes swapped, except
 entry 93 (the Application key `20 00 65`, where the GMMK has `02 02 11`) and entry 104 (mute `30 e2 00`, where the GMMK has
@@ -266,6 +267,36 @@ mode 3 (colour wheel) and mode 1 (wave, short): OpenRGB issue #6128 captured tha
 two it is has not been answered by any keyboard yet: PeriHub now sends, once, the capabilities read (`03`) that
 OpenRGB's newer controller uses, and when it answers `aa 55` also the profile in use and its header, and lists every
 answer in the test report. Until then these keyboards are only read.
+
+A wired MageGee MK-AXE, `320f:50c4` (35 physical keys including G1 to G6 macro keys), on Windows with the test build of
+issue #632 (`test/evision-magegee-mk-axe-632`, commit `280296b`; issue #643, read only,
+`crates/perihub-core/tests/fixtures/transcripts/evision-magegee-mk-axe-643.json`; comment 2 recorded the same key table
+and the second header). Its lighting header at `00` answered `00 04 04 02 00 00 00 00` on the first reading and
+`00 10 04 02 00 00 00 00` on the latest reading (and both readings in comment 2). Read as layout 1 that is mode **0**
+(no source names it), brightness **4** then **16** (out of range for 0 to 5, so PeriHub turns changes off and displays
+100 %), speed 4, direction 2, random colour 0, colour `#000000`. Read as layout 2 instead (a profile number at `00`,
+then the profile's header) the same bytes would be profile 0, mode `04` (Spectrum cycle) changing to mode `10` (16,
+Visor), brightness 4 (100 %), speed 2, direction 0, random colour 0, red `00`, green `00` (blue is at offset `08`, not
+read). Because the test build did not send the capabilities read (`03`), it is not known yet whether `320f:50c4` uses
+layout 2 or another header format; PeriHub now enables `shared` on it so it stays read-only and tries command `03` once
+when it sees mode 0 or a second-form key table.
+
+Its 128-entry key table at `c0` is in the second form (`20 …`) and identical across both reports in issue #643:
+
+- 29 keys (`20 00 <usage>`): digits `1` to `5`, `9`, `0`; letters `A` to `G`, `M`, `Q` to `T`, `V`, `W`, `X`, `Z`;
+  `Esc`, `Tab`, `Caps Lock`, `Space`, ANSI `\` (`31`) and ISO `\` (`64`).
+- 3 modifiers (`20 <bit> 00`): left Ctrl (entry 85, bit `01`), left Shift (entry 110, bit `02`), left Alt (entry 19,
+  bit `04`).
+- 1 Fn entry: `a0 01 01` (entry 79; #341 had `a0 01 00`).
+- 6 entries `d0 a2 01` to `d0 a2 06` (entries 43, 37, 31, 73, 60, 36; scattered across positions within the 8-entry
+  groups rather than aligned to the end of each group as on the GMMK TKL and #341). The reporter notes they may be G1
+  to G6, which is not confirmed (the GMMK TKL and #341 have `d0 a2 01` to `d0 a2 08` with no macro keys).
+- 2 trailing `00 00 00` entries (entries 126 and 127) and 87 empty `20 00 00` entries.
+
+That is 39 non-empty entries (`29 + 3 + 1 + 6`) for a 35-key keypad; entries such as `9`, `0`, `M`, ANSI `\` and ISO
+`\` may be unused matrix slots in a shared firmware table, though PeriHub does not assume which physical key maps to
+which entry. PeriHub also draws it as 100 % from the model name because it has no one-handed/keypad form factor yet
+and read-only EVision devices provide no key usages to size detection.
 
 A Redragon K708 Pro through its 2.4 GHz dongle, `320f:511c`, on Windows (issues #423, #424, #427 and #429, all from one
 tester, with their own fork of PeriHub; read only, the answers are in

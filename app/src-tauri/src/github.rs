@@ -29,7 +29,7 @@
 //! Windows), never in a file, a log line or a report. When that store cannot be reached the token lives in
 //! memory for this session only. It never reaches the window: the window only learns whether there is one.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -37,7 +37,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+mod daily;
+mod index;
 mod matching;
+
+/// Bundled deterministic candidate lookup index used in production to avoid downloading all issues.
+const BUNDLED_INDEX: &str = include_str!("github/index.json");
 
 /// Written in its place until the maintainer registers the GitHub App (docs/github-app.md): with it,
 /// PeriHub offers only the forms, as before. A build can also take the id from PERIHUB_GITHUB_CLIENT_ID.
@@ -62,6 +67,10 @@ const API_VERSION: &str = "2026-03-10";
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 /// GitHub's limit for the body of an issue, in characters.
 pub const MAX_BODY: usize = 65_536;
+/// The hardcoded GitHub REST API origin (used to gate production-only daily index refresh).
+const GITHUB_API: &str = "https://api.github.com";
+/// Maximum number of concurrent individual issue GETs when verifying multiple candidates.
+const MAX_CONCURRENT_CANDIDATE_GETS: usize = 4;
 /// Maximum issues requested per page from GitHub's REST API.
 const ISSUES_PER_PAGE: usize = 100;
 /// Safety cap on paginated issue listing so a misbehaving server cannot loop forever.
@@ -117,7 +126,7 @@ pub struct Endpoints {
 
 impl Default for Endpoints {
     fn default() -> Self {
-        Endpoints { login: "https://github.com".into(), api: "https://api.github.com".into() }
+        Endpoints { login: "https://github.com".into(), api: GITHUB_API.into() }
     }
 }
 
@@ -386,12 +395,48 @@ fn list_issues_outcome(status: u16, body: &str) -> Result<Vec<matching::RepoIssu
         if m.is_empty() { format!("GitHub answered {status}") } else { format!("{m} ({status})") }
     };
     match status {
-        200 => serde_json::from_str::<Vec<matching::RepoIssue>>(body)
-            .map_err(|_| GithubError::github("GitHub's issue list could not be read")),
+        200 => {
+            let issues = serde_json::from_str::<Vec<matching::RepoIssue>>(body)
+                .map_err(|_| GithubError::github("GitHub's issue list could not be read"))?;
+            if issues.iter().any(|i| i.number == 0) {
+                return Err(GithubError::github("GitHub's issue list contained an invalid issue number"));
+            }
+            Ok(issues)
+        }
         401 => Err(GithubError::signed_out(said())),
         403 => Err(GithubError::new("forbidden", said())),
         404 => Err(GithubError::new("not_installed", said())),
         410 => Err(GithubError::new("issues_off", said())),
+        422 => Err(GithubError::new("rejected", said())),
+        _ => Err(GithubError::github(said())),
+    }
+}
+
+/// The answer to GET /repos/{owner}/{repo}/issues/{issue_number}.
+/// Returns `Ok(None)` on an ambiguous 404/410 (deleted/transferred issue vs permission loss or
+/// disabled issues) so the caller rechecks via a complete paginated list, and fails closed on any
+/// other error or mismatched issue number.
+fn get_issue_outcome(
+    expected_number: u64,
+    status: u16,
+    body: &str,
+) -> Result<Option<matching::RepoIssue>, GithubError> {
+    let said = || {
+        let m = api_message(body);
+        if m.is_empty() { format!("GitHub answered {status}") } else { format!("{m} ({status})") }
+    };
+    match status {
+        200 => {
+            let issue = serde_json::from_str::<matching::RepoIssue>(body)
+                .map_err(|_| GithubError::github("GitHub's issue could not be read"))?;
+            if issue.number != expected_number {
+                return Err(GithubError::github("GitHub returned an unexpected issue number"));
+            }
+            Ok(Some(issue))
+        }
+        404 | 410 => Ok(None),
+        401 => Err(GithubError::signed_out(said())),
+        403 => Err(GithubError::new("forbidden", said())),
         422 => Err(GithubError::new("rejected", said())),
         _ => Err(GithubError::github(said())),
     }
@@ -594,13 +639,22 @@ pub struct Github {
     submit_lock: tokio::sync::Mutex<()>,
     /// In-memory only: SHA-256 digests of reports already submitted in this session.
     submitted_reports: Mutex<HashMap<IssueDigest, SubmittedReport>>,
+    /// Optional bundled candidate lookup index for optimized delta + live-candidate routing.
+    candidate_index: Option<index::CandidateIndex>,
+    /// In-memory only: SHA-256 key digests to issue numbers created/reused in this session.
+    session_candidates: Mutex<index::SessionCandidates>,
     /// Bumped by each new sign-in, a cancel and a sign-out: an older wait then ends.
     sign_ins: AtomicU64,
 }
 
 impl Github {
     pub fn new() -> Self {
-        Self::with(CLIENT_ID, Endpoints::default(), Arc::new(SystemVault))
+        let mut gh = Self::with(CLIENT_ID, Endpoints::default(), Arc::new(SystemVault));
+        gh.candidate_index = index::CandidateIndex::parse(BUNDLED_INDEX);
+        if gh.candidate_index.is_none() {
+            log::warn!("GitHub: bundled candidate index is invalid; falling back to full issue listing");
+        }
+        gh
     }
 
     pub fn with(client_id: &str, endpoints: Endpoints, vault: Arc<dyn Vault>) -> Self {
@@ -631,6 +685,8 @@ impl Github {
             comment_submissions: Mutex::new(HashMap::new()),
             submit_lock: tokio::sync::Mutex::new(()),
             submitted_reports: Mutex::new(HashMap::new()),
+            candidate_index: None,
+            session_candidates: Mutex::new(index::SessionCandidates::default()),
             sign_ins: AtomicU64::new(0),
         }
     }
@@ -699,6 +755,7 @@ impl Github {
             session.remembered = false;
         }
         self.submitted_reports.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.session_candidates.lock().unwrap_or_else(|e| e.into_inner()).clear();
         self.vault_call(|v| v.delete()).await
     }
 
@@ -1040,15 +1097,26 @@ impl Github {
         outcome
     }
 
-    /// Exhaustively lists all repository issues (state=all, per_page=100, paginated) using the
-    /// authenticated non-redirect client. Never follows Link header URLs and fails closed on any error.
-    async fn list_repository_issues(&self, token: &Token) -> Result<Vec<matching::RepoIssue>, GithubError> {
-        let mut all = Vec::new();
+    /// Lists repository issues (`state=all`, `sort=created&direction=asc`, `per_page=100`, paginated)
+    /// optionally filtered by `since`, using the authenticated non-redirect client. Never follows Link
+    /// header URLs, rejects duplicate pages, and fails closed on any error.
+    async fn list_repository_issues(
+        &self,
+        token: &Token,
+        since: Option<&str>,
+    ) -> Result<Vec<matching::RepoIssue>, GithubError> {
+        let mut all: BTreeMap<u64, matching::RepoIssue> = BTreeMap::new();
         for page in 1..=MAX_ISSUE_PAGES {
-            let url = format!(
-                "{}/repos/{REPOSITORY}/issues?state=all&sort=created&direction=asc&per_page={ISSUES_PER_PAGE}&page={page}",
-                self.endpoints.api
-            );
+            let url = match since {
+                Some(ts) => format!(
+                    "{}/repos/{REPOSITORY}/issues?state=all&since={ts}&sort=created&direction=asc&per_page={ISSUES_PER_PAGE}&page={page}",
+                    self.endpoints.api
+                ),
+                None => format!(
+                    "{}/repos/{REPOSITORY}/issues?state=all&sort=created&direction=asc&per_page={ISSUES_PER_PAGE}&page={page}",
+                    self.endpoints.api
+                ),
+            };
             let request = self
                 .client
                 .as_ref()
@@ -1063,9 +1131,18 @@ impl Github {
             match page_issues {
                 Ok(issues) => {
                     let count = issues.len();
-                    all.extend(issues);
+                    let mut added_new = false;
+                    for issue in issues {
+                        if all.insert(issue.number, issue).is_none() {
+                            added_new = true;
+                        }
+                    }
+                    if count > 0 && !added_new {
+                        log::info!("GitHub: duplicate issue page {page} while listing repository issues");
+                        return Err(GithubError::github("GitHub returned a duplicate issue page"));
+                    }
                     if !has_next_page(link.as_deref(), count) {
-                        return Ok(all);
+                        return Ok(all.into_values().collect());
                     }
                 }
                 Err(e) => {
@@ -1080,9 +1157,143 @@ impl Github {
         Err(GithubError::github("repository issue list exceeded pagination limit"))
     }
 
-    /// Submits a PeriHub device report: checks existing repository issues first (paginated, read-only)
+    /// Fetches a single live repository issue by number to verify its current state, title, body, and lock.
+    /// Returns `Ok(None)` on an ambiguous 404/410 so the caller rechecks via a complete paginated list;
+    /// fails closed on all other errors.
+    async fn get_repository_issue(
+        &self,
+        token: &Token,
+        number: u64,
+    ) -> Result<Option<matching::RepoIssue>, GithubError> {
+        let url = format!("{}/repos/{REPOSITORY}/issues/{number}", self.endpoints.api);
+        let request = self
+            .client
+            .as_ref()
+            .ok_or_else(|| GithubError::network("HTTP client unavailable"))?
+            .get(&url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", API_VERSION)
+            .bearer_auth(&token.access);
+        let (status, _, answer) = self.get(&url, request).await?;
+        let outcome = get_issue_outcome(number, status, &answer)
+            .map_err(|e| e.without(&[&token.access, token.refresh.as_deref().unwrap_or_default()]));
+        if let Err(e) = &outcome {
+            log::info!("GitHub: could not fetch issue #{number} ({}: {})", e.code, e.detail);
+            if e.code == "signed_out" {
+                let _ = self.forget().await;
+            }
+        }
+        outcome
+    }
+
+    /// Fetches live candidate issues with bounded concurrency (`MAX_CONCURRENT_CANDIDATE_GETS`)
+    /// without spawning tasks. Returns `Ok(None)` if any candidate returned an ambiguous 404/410
+    /// so the caller can fall back to an exhaustive issue listing, or `Err` to fail closed.
+    async fn fetch_candidate_issues(
+        &self,
+        token: &Token,
+        numbers: Vec<u64>,
+    ) -> Result<Option<Vec<matching::RepoIssue>>, GithubError> {
+        if numbers.is_empty() {
+            return Ok(Some(Vec::new()));
+        }
+        if numbers.len() == 1 {
+            return Ok(self.get_repository_issue(token, numbers[0]).await?.map(|issue| vec![issue]));
+        }
+
+        type CandidateFuture<'a> = std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<Option<matching::RepoIssue>, GithubError>> + Send + 'a>,
+        >;
+
+        let mut pending = numbers.into_iter();
+        let mut in_flight: Vec<CandidateFuture<'_>> = Vec::with_capacity(MAX_CONCURRENT_CANDIDATE_GETS);
+        let mut fetched = Vec::new();
+
+        std::future::poll_fn(|cx| {
+            while in_flight.len() < MAX_CONCURRENT_CANDIDATE_GETS
+                && let Some(num) = pending.next()
+            {
+                in_flight.push(Box::pin(self.get_repository_issue(token, num)));
+            }
+            let mut idx = 0;
+            while idx < in_flight.len() {
+                match in_flight[idx].as_mut().poll(cx) {
+                    std::task::Poll::Ready(Ok(Some(issue))) => {
+                        drop(in_flight.swap_remove(idx));
+                        fetched.push(issue);
+                        if let Some(num) = pending.next() {
+                            in_flight.push(Box::pin(self.get_repository_issue(token, num)));
+                        }
+                    }
+                    std::task::Poll::Ready(Ok(None)) => {
+                        return std::task::Poll::Ready(Ok(None));
+                    }
+                    std::task::Poll::Ready(Err(e)) => {
+                        return std::task::Poll::Ready(Err(e));
+                    }
+                    std::task::Poll::Pending => {
+                        idx += 1;
+                    }
+                }
+            }
+            if in_flight.is_empty() {
+                std::task::Poll::Ready(Ok(Some(std::mem::take(&mut fetched))))
+            } else {
+                std::task::Poll::Pending
+            }
+        })
+        .await
+    }
+
+    /// Resolves the live set of candidate issues for `identity`.
+    /// When a valid index is active (optionally refreshed via `daily::newer_index` in production),
+    /// fetches only changes since `index.since` plus live individual GETs for any candidate (from
+    /// the index or same-session cache) not already present in the delta. If any candidate GET
+    /// returns an ambiguous 404 or 410, rechecks via a complete paginated listing instead of
+    /// assuming deletion, failing closed on any error. Falls back to an exhaustive issue listing
+    /// when no valid index is available.
+    async fn resolve_candidate_issues(
+        &self,
+        token: &Token,
+        identity: &matching::ReportIdentity,
+    ) -> Result<Vec<matching::RepoIssue>, GithubError> {
+        let mut candidates = self.session_candidates.lock().unwrap_or_else(|e| e.into_inner()).candidates(identity);
+        let refreshed_index = match (&self.candidate_index, self.client.as_ref()) {
+            (Some(bundled), Some(client)) if self.endpoints.api == GITHUB_API => {
+                daily::newer_index(client, bundled).await
+            }
+            _ => None,
+        };
+        let active_index = refreshed_index.as_ref().or(self.candidate_index.as_ref());
+
+        let listed = match active_index {
+            Some(idx) => {
+                candidates.extend(idx.candidates(identity));
+                self.list_repository_issues(token, Some(&idx.since)).await?
+            }
+            None => self.list_repository_issues(token, None).await?,
+        };
+
+        let mut merged: BTreeMap<u64, matching::RepoIssue> = BTreeMap::new();
+        for issue in listed {
+            merged.insert(issue.number, issue);
+        }
+
+        let missing: Vec<u64> = candidates.into_iter().filter(|num| !merged.contains_key(num)).collect();
+        match self.fetch_candidate_issues(token, missing).await? {
+            Some(fetched) => {
+                for issue in fetched {
+                    merged.insert(issue.number, issue);
+                }
+                Ok(merged.into_values().collect())
+            }
+            None => self.list_repository_issues(token, None).await,
+        }
+    }
+
+    /// Submits a PeriHub device report: checks existing repository issues first (read-only)
     /// and comments on the matching issue for the same normalized retail model when one exists, or opens
-    /// a new issue only after an exhaustive listing finds no match.
+    /// a new issue only after verifying no match exists.
     pub async fn submit_report(&self, title: &str, body: &str) -> Result<SubmittedReport, GithubError> {
         if !self.configured() {
             return Err(GithubError::not_configured("no client id in this build"));
@@ -1115,7 +1326,7 @@ impl Github {
             )
         })?;
 
-        let issues = self.list_repository_issues(&token).await?;
+        let issues = self.resolve_candidate_issues(&token, &identity).await?;
         let decision = matching::match_repository_issues(&identity, &issues);
 
         let submitted = match decision {
@@ -1132,6 +1343,7 @@ impl Github {
             }
         };
 
+        self.session_candidates.lock().unwrap_or_else(|e| e.into_inner()).record(&identity, submitted.number);
         self.submitted_reports.lock().unwrap_or_else(|e| e.into_inner()).insert(digest, submitted.clone());
         Ok(submitted)
     }
@@ -1193,5 +1405,7 @@ pub fn github_open_issue(number: u64) -> Result<(), GithubError> {
 
 #[cfg(test)]
 mod opus_privacy_tests;
+#[cfg(test)]
+mod routing_tests;
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,6 @@
 # What a device request carries
 
-The **Send a report** page of the app (shown in the sidebar when no supported device is connected, and
+The **Send a report** page of the app (the first screen when no supported device is connected, and
 linked from Settings → Devices) lists the USB and Bluetooth devices PeriHub does not know and prepares a
 device request with what it can read of the one you pick. **Copy report** copies the same text
 whole. Review the contents before posting publicly. The code is in

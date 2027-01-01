@@ -5,7 +5,7 @@
   // every time the device connects. Easy-Switch is only read: switching would take the device away.
   import { api, errorText, type ButtonRule, type ControlChange, type LogitechLive, type MouseControl } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
-  import { THUMB_WHEEL, controlName } from "../lib/logitechFeatures";
+  import { THUMB_WHEEL, controlName, logitechName } from "../lib/logitechFeatures";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { readOnly } from "../lib/readOnly.svelte";
   import LogitechActions from "./LogitechActions.svelte";
@@ -389,7 +389,7 @@
           <b>{t("devices.mx.ask", { name })}</b> {t("devices.mx.askBody", { kind })}
         {/if}
       </p>
-      <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
+      <NoWarranty device={logitechName(name)} bind:accepted={understood} />
       <div class="row end">
         <button onclick={() => ((pending = null), (understood = false))}>{t("devices.qmk.cancel")}</button>
         <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>{t("devices.mx.changeIt")}</button>

@@ -527,4 +527,183 @@ describe("Send to GitHub", () => {
     const restored = screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement;
     expect(restored.value).toBe("Keychron V1 Max");
   });
+
+  it("retains draft, edited model, and comment on temporary network failure and manually retries identical send without double-submitting", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    const block = '<!-- perihub:report\n{"v":1,"form":"test","usb":"258a:013b","answers":{"dpi":"yes","polling":"no"}}\n-->';
+    const genericDraft = {
+      form: "test" as const,
+      title: "USB Optical Mouse test report",
+      body: `### Device type\n\nMouse\n\n### Test report\n\n\`\`\`text\nUSB ID: 258a:013b\n\`\`\`\n\n${block}`,
+    };
+    const retryPost = later<{ number: number; url: string; commented: boolean }>();
+    api.githubSubmitReport
+      .mockRejectedValueOnce({ code: "rejected", detail: "cannot identify an exact device model for this report" })
+      .mockRejectedValueOnce({ code: "network", detail: "connection reset" })
+      .mockReturnValueOnce(retryPost.promise);
+
+    const onsent = vi.fn();
+    render(GithubSend, { props: { draft: genericDraft, deviceKey: "258a:013b", onsent } });
+    await settle();
+
+    await click("Add a comment with the report");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Comment (optional)" }), {
+      target: { value: "Tested on Linux 6.12" },
+    });
+    await click("Send to GitHub");
+    await settle();
+
+    const modelInput = screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement;
+    await fireEvent.input(modelInput, { target: { value: "Keychron Q1 Pro" } });
+    await settle();
+
+    const expectedTitle = "Keychron Q1 Pro test report";
+    const expectedBody = document.querySelector("pre")?.textContent ?? "";
+    expect(expectedBody).toContain("### Device model\n\nKeychron Q1 Pro");
+    expect(expectedBody).toContain("### Comment\n\nTested on Linux 6.12");
+    expect(expectedBody).toContain('"dpi":"yes","polling":"no"');
+
+    await click("Send to GitHub");
+    await settle();
+
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith(expectedTitle, expectedBody);
+    expect(onsent).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(screen.getByRole("alert").textContent).toContain("may already have received");
+    expect((screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement).value).toBe("Keychron Q1 Pro");
+    expect((screen.getByRole("textbox", { name: "Comment (optional)" }) as HTMLTextAreaElement).value).toBe("Tested on Linux 6.12");
+    expect(document.querySelector("pre")?.textContent).toBe(expectedBody);
+
+    // No automatic retry during or after the resend delay.
+    await vi.advanceTimersByTimeAsync(1999);
+    expect((screen.getByRole("button", { name: "Sending…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+    const retryBtn = screen.getByRole("button", { name: "Send again" }) as HTMLButtonElement;
+    expect(retryBtn.disabled).toBe(false);
+    expect((screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole("textbox", { name: "Comment (optional)" }) as HTMLTextAreaElement).disabled).toBe(false);
+
+    // Rapid double-clicks on manual retry must only submit once with the identical payload.
+    retryBtn.click();
+    retryBtn.click();
+    await settle();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(3);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith(expectedTitle, expectedBody);
+    expect((screen.getByRole("button", { name: "Sending…" }) as HTMLButtonElement).disabled).toBe(true);
+
+    const issue = { number: 315, url: "https://github.com/hex-dump/perihub/issues/315", commented: false };
+    retryPost.resolve(issue);
+    await settle();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(3);
+    expect(onsent).toHaveBeenCalledTimes(1);
+    expect(onsent).toHaveBeenCalledWith(issue);
+    expect(screen.getByRole("button", { name: "Open issue #315" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("allows editing the model and comment after a temporary network failure before manually retrying", async () => {
+    api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
+    const block = '<!-- perihub:report\n{"v":1,"form":"test","usb":"258a:013b","answers":{"dpi":"yes"}}\n-->';
+    const genericDraft = {
+      form: "test" as const,
+      title: "USB Optical Mouse test report",
+      body: `### Device type\n\nMouse\n\n### Test report\n\n\`\`\`text\nUSB ID: 258a:013b\n\`\`\`\n\n${block}`,
+    };
+    api.githubSubmitReport
+      .mockRejectedValueOnce({ code: "rejected", detail: "cannot identify an exact device model for this report" })
+      .mockRejectedValueOnce({ code: "network", detail: "timeout" })
+      .mockResolvedValueOnce({ number: 316, url: "https://github.com/hex-dump/perihub/issues/316", commented: false });
+
+    render(GithubSend, { props: { draft: genericDraft, deviceKey: "258a:013b" } });
+    await settle();
+
+    await click("Add a comment with the report");
+    await fireEvent.input(screen.getByRole("textbox", { name: "Comment (optional)" }), {
+      target: { value: "Initial note" },
+    });
+    await click("Send to GitHub");
+    await settle();
+
+    const modelInput = screen.getByRole("textbox", { name: t("settings.report.exactModel") }) as HTMLInputElement;
+    await fireEvent.input(modelInput, { target: { value: "Keychron Q1 Pro" } });
+    await settle();
+
+    await click("Send to GitHub");
+    await settle();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+
+    // Edit both exact model and comment after the network failure.
+    await fireEvent.input(screen.getByRole("textbox", { name: t("settings.report.exactModel") }), {
+      target: { value: "Keychron Q1 Max" },
+    });
+    await fireEvent.input(screen.getByRole("textbox", { name: "Comment (optional)" }), {
+      target: { value: "Retested on USB-C" },
+    });
+    await settle();
+
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+    const updatedBody = document.querySelector("pre")?.textContent ?? "";
+    expect(updatedBody).toContain("### Device model\n\nKeychron Q1 Max");
+    expect(updatedBody).toContain("### Comment\n\nRetested on USB-C");
+    expect(updatedBody).toContain('"dpi":"yes"');
+
+    await click("Send to GitHub");
+    await settle();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(3);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith("Keychron Q1 Max test report", updatedBody);
+    expect(screen.getByRole("button", { name: "Open issue #316" })).toBeTruthy();
+  });
+
+  it("avoids double submission on rapid clicks during in-flight sign-in and preserves explicit sign-in and manual retry after network failure", async () => {
+    const start = later<{ user_code: string; verification_uri: string; expires_in: number }>();
+    const wait = later<void>();
+    api.githubStatus
+      .mockResolvedValueOnce({ configured: true, signed_in: false, remembered: false })
+      .mockResolvedValueOnce({ configured: true, signed_in: false, remembered: false })
+      .mockResolvedValueOnce({ configured: true, signed_in: true, remembered: true });
+    api.githubSignInStart.mockReturnValueOnce(start.promise);
+    api.githubSignInWait.mockReturnValueOnce(wait.promise);
+    api.githubSubmitReport
+      .mockRejectedValueOnce({ code: "network", detail: "timeout" })
+      .mockResolvedValueOnce({ number: 317, url: "https://github.com/hex-dump/perihub/issues/317", commented: false });
+
+    render(GithubSend, { props: { draft } });
+    await settle();
+
+    const sendBtn = screen.getByRole("button", { name: "Send to GitHub" }) as HTMLButtonElement;
+    sendBtn.click();
+    sendBtn.click();
+    await settle();
+    expect(api.githubSignInStart).toHaveBeenCalledTimes(1);
+    expect(api.githubSubmitReport).not.toHaveBeenCalled();
+
+    start.resolve({ user_code: "WDJB-MJHT", verification_uri: "https://github.com/login/device", expires_in: 900 });
+    await settle();
+    expect(screen.getByLabelText("Code to type on GitHub").textContent).toBe("WDJB-MJHT");
+    expect(api.githubSubmitReport).not.toHaveBeenCalled();
+
+    wait.resolve();
+    await settle();
+    await settle();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(1);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith(draft.title, draft.body);
+    expect(screen.getByRole("alert").textContent).toContain("may already have received");
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(1);
+
+    const retryBtn = screen.getByRole("button", { name: "Send again" }) as HTMLButtonElement;
+    retryBtn.click();
+    retryBtn.click();
+    await settle();
+    expect(api.githubSubmitReport).toHaveBeenCalledTimes(2);
+    expect(api.githubSubmitReport).toHaveBeenLastCalledWith(draft.title, draft.body);
+    expect(screen.getByRole("button", { name: "Open issue #317" })).toBeTruthy();
+  });
 });

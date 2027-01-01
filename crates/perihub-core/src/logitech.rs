@@ -917,6 +917,10 @@ impl LogitechTask {
         now.apply(kept);
         (effects.startup, effects.shutdown, effects.idle_s, effects.sleep_s) =
             (now.startup, now.shutdown, now.idle_s, now.sleep_s);
+        let sleep_s = effects.sleep_s;
+        if let Some(host) = self.host.as_mut() {
+            host.set_sleep_after(sleep_s);
+        }
     }
 
     /// A save the user did not keep is put back once the time is up, or once read-only mode is off if it was up then.
@@ -2953,6 +2957,48 @@ mod tests {
             assert_eq!(state.lock().unwrap().timers, [0, 0, 0, 60, 0x01, 0x0E]);
             assert!(task.undo_light_memory().is_err(), "nothing left to undo");
             assert!(!task.keep_light_memory(), "too late to keep it");
+        }
+
+        #[test]
+        fn saving_and_undoing_timers_in_host_mode_updates_the_off_timer() {
+            use crate::hidpp::host::tests::idle_event;
+            let (dev, state, pending) = keyboard_read_only();
+            state.lock().unwrap().timers = [0, 0, 0xFF, 0xFF, 0xFF, 0xFF];
+            let mut device = device();
+            let effects = device.lighting.as_mut().unwrap().effects.as_mut().unwrap();
+            effects.idle_s = Some(0xFFFF);
+            effects.sleep_s = Some(0xFFFF);
+            let mut task = LogitechTask::open(dev, device, None, LightsMemory::default(), KeysLink::default()).unwrap();
+            task.programs = Vec::new;
+            task.drive_lights(look()).unwrap();
+
+            // Dimmed while sleep_s is still 0xFFFF (never): stays dimmed.
+            pending.lock().unwrap().push_back(idle_event(false));
+            task.tick().unwrap();
+            task.host.as_mut().unwrap().idle_for(Duration::from_secs(600));
+            calls(&state);
+            task.tick().unwrap();
+            assert!(!calls(&state).contains(&(feature::RGB_EFFECTS, 8, vec![1, 3])));
+            assert_eq!(task.host.as_ref().unwrap().status().power, host::Power::Dimmed);
+
+            // Save a 30 s off timer, then undo it: the off timer returns to "never" and stays dimmed.
+            task.save_light_memory(LightMemory { idle_s: Some(60), sleep_s: Some(30), ..LightMemory::default() })
+                .unwrap();
+            task.undo_light_memory().unwrap();
+            task.host.as_mut().unwrap().idle_for(Duration::from_secs(600));
+            calls(&state);
+            task.tick().unwrap();
+            assert!(!calls(&state).contains(&(feature::RGB_EFFECTS, 8, vec![1, 3])));
+            assert_eq!(task.host.as_ref().unwrap().status().power, host::Power::Dimmed);
+
+            // Save a 30 s off timer again: the active host turns the lights off without restarting host mode.
+            task.save_light_memory(LightMemory { idle_s: Some(60), sleep_s: Some(30), ..LightMemory::default() })
+                .unwrap();
+            task.host.as_mut().unwrap().idle_for(Duration::from_secs(30));
+            calls(&state);
+            task.tick().unwrap();
+            assert!(calls(&state).contains(&(feature::RGB_EFFECTS, 8, vec![1, 3])));
+            assert_eq!(task.host.as_ref().unwrap().status().power, host::Power::Off);
         }
 
         /// Read-only mode goes on while the 15 seconds of a save to the keyboard's lighting memory run out: nothing can

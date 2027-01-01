@@ -101,8 +101,8 @@ describe.each(Object.entries(themes))("%s palette", (name, v) => {
     }
   });
 
-  it("every status icon reads on every surface, the selected sidebar item included", () => {
-    // Status.svelte: the icon in the status color, the word in --muted, on a card or in the sidebar (--panel-3
+  it("every status icon reads on every surface, a selected item included", () => {
+    // Status.svelte: the icon in the status color, the word in --muted, on a card or in a list (--panel-3
     // when the item is selected). 4.5:1 although an icon needs 3:1, so the color can also be used as text.
     for (const key of STATUS) {
       for (const s of ["--bg", "--panel", "--panel-2", "--panel-3"]) {

@@ -6,11 +6,17 @@
       a commit message new to this push (OLD..SHA, or BASE..SHA for a new branch) get a new comment,
       so they are notified; the earlier test build comments of the same branch are then deleted. Commits
       already on main or on another origin/test/* branch are not new. A plain "#N" does nothing.
-  notify.py release VERSION RELEASE_URL [--notes FILE] [--apply]
+  notify.py release VERSION RELEASE_URL [--notes FILE] [--previous-devices FILE] [--devices FILE] [--apply]
       VERSION is published: one comment on each open issue the CHANGELOG notes of that version name,
       quoting those lines (also when the maintainer said it would ship: that comment promised this
-      one). The CHANGELOG names an issue as "issue #N" or as a link to it. It mentions switching from a test build only if
-      an automatic test build comment was posted since the previous release.
+      one), plus open device request / test report issues matching devices added or upgraded since
+      the previous release's site/devices.json (excluding shared receivers and mismatched models).
+      Issues for devices that became supported in this release (or named in a "confirmed ... now
+      supported" changelog line) have obsolete labels removed and are closed as completed; issues
+      for newly added/upgraded read-only or experimental devices only have "ready to add" removed
+      and stay open. The CHANGELOG names an issue as "issue #N" or as a link to it. It mentions
+      switching from a test build only if an automatic test build comment was posted since the
+      previous release.
   notify.py waiting EVENT.json [--apply]
       the issue_comment event: the maintainer asked something, so the issue is waiting for its
       reporter; the reporter answered, so it is not; a structured PeriHub report comment matching
@@ -39,6 +45,20 @@ NO_ANSWER = "no answer"
 NEEDS_MAINTAINER = "needs maintainer"
 REPORT_LABELS = frozenset({"device request", "test report"})
 EXCLUDED_LABELS = frozenset({"wontfix", "duplicate"})
+READY_TO_ADD = "ready to add"
+OBSOLETE_SUPPORTED_LABELS = (WAITING, READY_TO_ADD, NEEDS_MAINTAINER, "needs captures")
+LEVEL_RANK = {
+    "recognized": 0,
+    "read_only": 1,
+    "by_memory_format": 2,
+    "experimental": 2,
+    "supported": 3,
+}
+LEVEL_TEXT = {
+    "read_only": "read-only",
+    "experimental": "experimental",
+    "supported": "supported",
+}
 # Shared multi-device receivers whose USB IDs never uniquely identify a single device.
 SHARED_RECEIVERS = frozenset({
     "046d:c52b", "046d:c52f", "046d:c532", "046d:c534",
@@ -162,13 +182,29 @@ def bot(comment: dict) -> bool:
     return comment["user"]["login"].endswith("[bot]")
 
 
-def open_issue(number: int) -> bool:
-    """An open issue, not a pull request, with that number."""
+def fetch_issue(number: int) -> dict | None:
+    """An issue (not a pull request) with that number, or None when missing or a PR."""
     try:
         issue = json.loads(gh("api", f"repos/{REPO}/issues/{number}"))
     except subprocess.CalledProcessError:
-        return False
-    return issue["state"] == "open" and "pull_request" not in issue
+        return None
+    return issue if "pull_request" not in issue else None
+
+
+def open_issue(number: int) -> bool:
+    """An open issue, not a pull request, with that number."""
+    issue = fetch_issue(number)
+    return bool(issue and issue.get("state") == "open")
+
+
+def open_device_issues() -> dict[int, dict]:
+    """All open non-PR device request / test report issues, keyed by issue number."""
+    found: dict[int, dict] = {}
+    for label in ("device%20request", "test%20report"):
+        for issue in api(f"repos/{REPO}/issues?state=open&labels={label}&per_page=100"):
+            if "pull_request" not in issue and issue.get("state") == "open":
+                found[int(issue["number"])] = issue
+    return found
 
 
 def is_ancestor(old: str, new: str) -> bool:
@@ -257,29 +293,248 @@ def previous_tag(version: str) -> str | None:
 
 
 MAX_LINE = 160
+_REPO_ISSUE_LINK_PART = rf"\[(?:issue\s+)?#(\d{{1,6}})\]\(https://github\.com/{re.escape(REPO)}/issues/(\d{{1,6}})\)"
+_DETAILS_ISSUE_GROUP = re.compile(
+    rf"\(\s*\[(?:issue\s+)?#\d{{1,6}}\]\(https://github\.com/{re.escape(REPO)}/issues/\d{{1,6}}\)"
+    rf"(?:\s*(?:,|and|, and)\s*\[(?:issue\s+)?#\d{{1,6}}\]\(https://github\.com/{re.escape(REPO)}/issues/\d{{1,6}}\))*\s*\)",
+    re.I,
+)
+_REPO_ISSUE_LINK_RE = re.compile(_REPO_ISSUE_LINK_PART, re.I)
+_CONFIRMED_SUPPORTED_RE = re.compile(r"\bconfirmed\b.*\bnow supported\b", re.I)
+
+
+def _plain_text(text: str) -> str:
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text.strip())
+    text = re.sub(r"[*`]", "", text)
+    return re.sub(r"(?<!\w)_+|_+(?!\w)", "", text)
+
+
+def _truncate_line(text: str) -> str:
+    if len(text) <= MAX_LINE:
+        return text
+    cut = text[:MAX_LINE]
+    # End at a sentence if there is one in the second half, else at a word.
+    end = max(cut.rfind(". "), cut.rfind("; "))
+    return cut[:end] + "." if end > MAX_LINE // 2 else cut.rsplit(" ", 1)[0] + "..."
+
+
+def _iter_changelog_bullets(notes: str) -> list[tuple[str, list[str]]]:
+    """Split CHANGELOG / release notes into (top_level_line, details_body_lines) pairs."""
+    bullets: list[tuple[str, list[str]]] = []
+    cur_head: str | None = None
+    cur_details: list[str] = []
+    in_details = False
+    for line in notes.splitlines():
+        if line.startswith(("- ", "* ")):
+            if cur_head is not None:
+                bullets.append((cur_head, cur_details))
+            cur_head = line
+            cur_details = []
+            in_details = False
+            continue
+        if cur_head is None:
+            continue
+        if line.startswith("## ") or (line.strip() and not line.startswith((" ", "\t"))):
+            bullets.append((cur_head, cur_details))
+            cur_head = None
+            cur_details = []
+            in_details = False
+            continue
+        stripped = line.strip()
+        if stripped.startswith("<details"):
+            in_details = True
+            after = re.sub(r"^<details[^>]*>\s*(?:<summary>.*?</summary>)?", "", stripped, flags=re.I).strip()
+            if after and not after.startswith("</details"):
+                cur_details.append(after)
+            continue
+        if stripped.startswith("</details"):
+            in_details = False
+            continue
+        if in_details and stripped:
+            cur_details.append(stripped)
+    if cur_head is not None:
+        bullets.append((cur_head, cur_details))
+    return bullets
+
+
+def _details_issue_numbers(detail_text: str) -> list[int]:
+    """Explicit parenthesized links to this repository's issues inside <details>.
+    Incidental mentions like '(as [#80](...) was)', '(#253)' or 'issue #580' are ignored."""
+    found: list[int] = []
+    for group in _DETAILS_ISSUE_GROUP.findall(detail_text):
+        for label_num, url_num in _REPO_ISSUE_LINK_RE.findall(group):
+            if label_num == url_num:
+                n = int(url_num)
+                if n not in found:
+                    found.append(n)
+    return found
 
 
 def changelog_lines(notes: str) -> dict[int, list[str]]:
-    """For each issue number, the top-level CHANGELOG bullets of the notes that name it, as plain short text.
-    Indented <details> paragraphs are skipped so incidental examples ("as #80 was") do not notify other issues."""
+    """For each issue number, the CHANGELOG bullets of the notes that name it, as plain short text.
+    Inside <details>, only standalone parenthesized links to this repo's issues (e.g. '([#597](.../issues/597))')
+    count, so incidental examples ('as #80 was', '(#253)', 'issue #580') do not notify other issues."""
     out: dict[int, list[str]] = {}
-    for line in notes.splitlines():
-        if not line.startswith(("- ", "* ")):
-            continue
+    for head_line, detail_lines in _iter_changelog_bullets(notes):
         # Only "issue #N", "issues #N and #M" and links to this repository's issues ("[#N](…/issues/N)"):
         # other "#N" are pull requests of other projects.
-        named = re.findall(r"issues? #\d{1,6}(?:(?:,| and|, and) #\d{1,6})*", line, re.I)
-        named += [f"#{n}" for n in re.findall(rf"github\.com/{REPO}/issues/(\d{{1,6}})\b", line)]
-        for number in refs(" ".join(named)):
-            text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line.strip().lstrip("-* ").strip())
-            text = re.sub(r"[*_`]", "", text)
-            if len(text) > MAX_LINE:
-                cut = text[:MAX_LINE]
-                # End at a sentence if there is one in the second half, else at a word.
-                end = max(cut.rfind(". "), cut.rfind("; "))
-                text = cut[:end] + "." if end > MAX_LINE // 2 else cut.rsplit(" ", 1)[0] + "..."
-            out.setdefault(number, []).append(text)
+        named = re.findall(r"issues? #\d{1,6}(?:(?:,| and|, and) #\d{1,6})*", head_line, re.I)
+        named += [f"#{n}" for n in re.findall(rf"github\.com/{re.escape(REPO)}/issues/(\d{{1,6}})\b", head_line)]
+        head_nums = refs(" ".join(named))
+        head_plain = _plain_text(head_line.strip().lstrip("-* ").strip())
+        head_quote = _truncate_line(head_plain)
+        for number in head_nums:
+            out.setdefault(number, []).append(head_quote)
+        if not detail_lines:
+            continue
+        detail_text = " ".join(detail_lines)
+        detail_nums = [n for n in _details_issue_numbers(detail_text) if n not in head_nums]
+        if not detail_nums:
+            continue
+        details_plain = _plain_text(detail_text)
+        sentences = re.split(r"(?<=[.!?])\s+", details_plain)
+        head_title = head_plain.rstrip(":").strip()
+        for number in detail_nums:
+            needle = f"#{number}"
+            chosen = next((s for s in sentences if re.search(rf"(?<!\d){re.escape(needle)}(?!\d)", s)), details_plain)
+            combined = f"{head_title}: {chosen}" if head_title and chosen else (chosen or head_title)
+            out.setdefault(number, []).append(_truncate_line(combined))
     return out
+
+
+def _catalogue_ids(device: dict) -> list[str]:
+    """Every ID the catalogue gives a device (usb_ids, plus bluetooth_id/wireless_id with the device's vendor)."""
+    out: list[str] = []
+    for uid in device.get("usb_ids", []):
+        low = uid.lower()
+        if low not in out:
+            out.append(low)
+    vendors = sorted({uid.split(":")[0].lower() for uid in device.get("usb_ids", []) if ":" in uid})
+    if not vendors and device.get("brand") == "Logitech":
+        vendors = ["046d"]
+    for key in ("bluetooth_id", "wireless_id"):
+        product = (device.get(key) or "").lower()
+        if re.fullmatch(r"[0-9a-f]{4}", product):
+            for vendor in vendors:
+                full = f"{vendor}:{product}"
+                if full not in out:
+                    out.append(full)
+    return out
+
+
+def _catalogue_receivers(*device_lists: list[dict]) -> frozenset[str]:
+    rx = set(SHARED_RECEIVERS)
+    for devices in device_lists:
+        for d in devices:
+            if d.get("kind") == "receiver":
+                for uid in d.get("usb_ids", []):
+                    rx.add(uid.lower())
+    return frozenset(rx)
+
+
+def device_changes(previous_devices: list[dict], current_devices: list[dict]) -> dict[str, dict]:
+    """Map each non-receiver USB ID added or upgraded to read_only/experimental/supported in this release
+    to {"device": dict, "old_level": str | None, "new_level": str}."""
+    receivers = _catalogue_receivers(previous_devices, current_devices)
+    old_by_id: dict[str, list[dict]] = {}
+    for d in previous_devices:
+        if d.get("kind") == "receiver":
+            continue
+        for uid in _catalogue_ids(d):
+            if uid not in receivers:
+                old_by_id.setdefault(uid, []).append(d)
+
+    changed: dict[str, dict] = {}
+    for d in current_devices:
+        if d.get("kind") == "receiver":
+            continue
+        level = str(d.get("level") or "")
+        if level not in LEVEL_TEXT:
+            continue
+        new_rank = LEVEL_RANK.get(level, -1)
+        for uid in _catalogue_ids(d):
+            if uid in receivers:
+                continue
+            prev_list = old_by_id.get(uid, [])
+            if not prev_list:
+                old_level = None
+                advanced = True
+            else:
+                best_prev = max(prev_list, key=lambda p: LEVEL_RANK.get(str(p.get("level") or ""), -1))
+                old_level = str(best_prev.get("level") or "")
+                advanced = new_rank > LEVEL_RANK.get(old_level, -1)
+            if not advanced:
+                continue
+            existing = changed.get(uid)
+            if existing is None or new_rank > LEVEL_RANK.get(existing["new_level"], -1):
+                changed[uid] = {"device": d, "old_level": old_level, "new_level": level}
+    return changed
+
+
+def _issue_primary_id(issue: dict, receivers: frozenset[str] = SHARED_RECEIVERS) -> str | None:
+    """Return the single unambiguous non-receiver USB ID an issue is about, or None."""
+    title = str(issue.get("title") or "")
+    body = str(issue.get("body") or "")
+    parent_block = parse_report_block(body)
+    stripped = _REPORT_BLOCK_RE.sub("", body)
+    fields = _form_fields(stripped)
+
+    extra_rx = set(receivers)
+    if parent_block and parent_block.get("receiver"):
+        extra_rx.add(parent_block["receiver"])
+    report_ids, all_receivers = _extract_report_usb_ids(stripped, extra_rx)
+    field_ids = _extract_any_usb_ids(fields.get("usb id (vendor:product)", ""), all_receivers)
+    block_ids = {parent_block["usb"]} if parent_block and parent_block["usb"] not in all_receivers else set()
+
+    if report_ids and block_ids and report_ids != block_ids:
+        return None
+    if report_ids:
+        ids = report_ids
+    elif block_ids:
+        ids = block_ids
+    elif field_ids:
+        ids = field_ids
+    else:
+        ids = _extract_any_usb_ids(f"{title}\n{stripped}", all_receivers)
+    return next(iter(ids)) if len(ids) == 1 else None
+
+
+def _device_matches_issue(device: dict, issue: dict) -> bool:
+    """Match status_board.matches: brand or model name appears in the issue title so an unrelated
+    pasted USB ID (issue #17) does not trigger a false positive."""
+    title = str(issue.get("title") or "").lower()
+    brand = str(device.get("brand") or "").lower()
+    name = str(device.get("name") or "").lower()
+    return bool((brand and brand in title) or (name and name in title))
+
+
+def _load_devices_from_git(ref: str) -> list[dict] | None:
+    try:
+        out = git("show", f"{ref}:site/devices.json")
+    except subprocess.CalledProcessError:
+        return None
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        return None
+    devices = data.get("devices") if isinstance(data, dict) else None
+    return devices if isinstance(devices, list) else None
+
+
+def _load_devices_file(path: str) -> list[dict]:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return data["devices"]
+
+
+def _issue_is_eligible(issue: dict) -> bool:
+    if "pull_request" in issue or issue.get("state") != "open" or issue.get("locked"):
+        return False
+    lower_labels = {str(label["name"]).lower() for label in issue.get("labels", [])}
+    if not (lower_labels & REPORT_LABELS):
+        return False
+    if lower_labels & EXCLUDED_LABELS or str(issue.get("state_reason") or "").lower() == "duplicate":
+        return False
+    return True
 
 
 def active_test_issues(base: str = "origin/main") -> set[int]:
@@ -301,28 +556,167 @@ def active_test_issues(base: str = "origin/main") -> set[int]:
     return found
 
 
-def release(version: str, url: str, notes: str, apply: bool) -> None:
+def release(
+    version: str,
+    url: str,
+    notes: str,
+    apply: bool,
+    *,
+    previous_devices: list[dict] | None = None,
+    current_devices: list[dict] | None = None,
+) -> None:
     mark = f"<!-- perihub-release:{version} -->"
     previous = previous_tag(version)
     since = when(git("log", "-1", "--format=%cI", previous).strip()) if previous else None
     still_testing = active_test_issues()
-    # Only the issues the CHANGELOG of this version names: there is a line to quote for them.
-    for number, lines in changelog_lines(notes).items():
-        if not open_issue(number):
+
+    if previous_devices is None and previous is not None:
+        previous_devices = _load_devices_from_git(previous)
+    if current_devices is None and previous_devices is not None:
+        current_devices = _load_devices_from_git(f"v{version}")
+        if current_devices is None:
+            local_devices = Path(__file__).resolve().parent.parent / "site" / "devices.json"
+            if local_devices.is_file():
+                current_devices = _load_devices_file(str(local_devices))
+
+    changed = (
+        device_changes(previous_devices, current_devices)
+        if previous_devices is not None and current_devices is not None
+        else {}
+    )
+    receivers = _catalogue_receivers(previous_devices or [], current_devices or [])
+    by_changelog = changelog_lines(notes)
+    device_issues = open_device_issues() if changed else {}
+
+    # Planned actions per issue number:
+    # {number: {"lines": [...], "change": dict | None, "usb": str | None, "confirmed_line": bool, "issue": dict | None}}
+    plan: dict[int, dict] = {}
+    for number, lines in by_changelog.items():
+        confirmed_line = any(_CONFIRMED_SUPPORTED_RE.search(line) for line in lines)
+        plan[number] = {
+            "lines": list(dict.fromkeys(lines)),
+            "change": None,
+            "usb": None,
+            "confirmed_line": confirmed_line,
+            "issue": device_issues.get(number),
+        }
+
+    if changed:
+        for number, issue in sorted(device_issues.items()):
+            if not _issue_is_eligible(issue):
+                continue
+            uid = _issue_primary_id(issue, receivers)
+            if not uid or uid not in changed:
+                continue
+            change = changed[uid]
+            if not _device_matches_issue(change["device"], issue):
+                continue
+            entry = plan.setdefault(
+                number,
+                {"lines": [], "change": None, "usb": None, "confirmed_line": False, "issue": issue},
+            )
+            entry["change"] = change
+            entry["usb"] = uid
+            entry["issue"] = issue
+
+    said = (mark, f"releases/tag/v{version}", f"{version} is out")
+    for number in sorted(plan):
+        entry = plan[number]
+        lines = entry["lines"]
+        change = entry["change"]
+        uid = entry["usb"]
+        confirmed_line = entry["confirmed_line"]
+        issue = entry["issue"]
+
+        # Resolve issue metadata: preserve fast open_issue() check for changelog-only issues when not closing.
+        if issue is None:
+            if confirmed_line:
+                issue = fetch_issue(number)
+                if not issue or issue.get("state") != "open":
+                    continue
+            else:
+                if not open_issue(number):
+                    continue
+        elif issue.get("state") != "open":
             continue
+
+        label_names = {str(label["name"]) for label in issue.get("labels", [])} if issue else set()
+        lower_labels = {n.lower() for n in label_names}
+        locked = bool(issue.get("locked")) if issue else False
+        excluded = bool(lower_labels & EXCLUDED_LABELS) or str((issue or {}).get("state_reason") or "").lower() == "duplicate"
+        if locked:
+            print(f"#{number}: locked, skipping")
+            continue
+
+        become_supported = bool(
+            (change and change["new_level"] == "supported" and _issue_is_eligible(issue))
+            or (confirmed_line and issue and not excluded and bool(lower_labels & REPORT_LABELS))
+        )
+        upgraded_not_supported = bool(
+            change and change["new_level"] in ("read_only", "experimental") and _issue_is_eligible(issue)
+        )
+
+        labels_to_remove: list[str] = []
+        if become_supported:
+            labels_to_remove = [lbl for lbl in OBSOLETE_SUPPORTED_LABELS if lbl in label_names]
+        elif upgraded_not_supported and READY_TO_ADD in label_names:
+            labels_to_remove = [READY_TO_ADD]
+
         comments = api(f"repos/{REPO}/issues/{number}/comments?per_page=100")
-        said = (mark, f"releases/tag/v{version}", f"{version} is out")
-        if any(s in c["body"] for c in comments for s in said):
-            print(f"#{number}: already told about {version}")
+        already_told = any(s in c["body"] for c in comments for s in said)
+        actions: list[str] = []
+
+        if not already_told:
+            recent = [c for c in comments if since is None or when(c["created_at"]) > since]
+            switch_hint = number not in still_testing and any(TESTBUILD_MARK in c["body"] for c in recent)
+            if lines:
+                quoted = "\n".join(f"> {t}" for t in lines)
+                body = f"{version} has this: {url}\n\n{quoted}"
+                if become_supported:
+                    body += (
+                        f"\n\nThe device is now confirmed and supported in {version}, so I am closing this issue. "
+                        "If anything is still missing or broken, please reply here or open a new report."
+                    )
+            else:
+                dev = change["device"]
+                dev_name = f"**{dev['brand']} {dev['name']}** (`{uid}`)"
+                if become_supported:
+                    body = (
+                        f"{version} is out: {url}\n\n"
+                        f"The {dev_name} is now confirmed and supported in {version}, so I am closing this issue. "
+                        "If anything is still missing or broken, please reply here or open a new report."
+                    )
+                else:
+                    level_word = LEVEL_TEXT[change["new_level"]]
+                    body = f"{version} is out: {url}\n\nThe {dev_name} is now in {version} as **{level_word}**."
+            if switch_hint:
+                body += "\n\nIf you were using the test build, you can switch to the release."
+            body += f"\n\n{mark}"
+            actions.append(f"comment about {version}")
+        else:
+            body = ""
+
+        if labels_to_remove:
+            actions.append(f"remove labels [{', '.join(labels_to_remove)}]")
+        if become_supported:
+            actions.append("close (completed)")
+
+        if not actions:
+            if already_told:
+                print(f"#{number}: already told about {version}")
             continue
-        recent = [c for c in comments if since is None or when(c["created_at"]) > since]
-        quoted = "\n".join(f"> {t}" for t in dict.fromkeys(lines))
-        body = f"{version} has this: {url}\n\n{quoted}"
-        if number not in still_testing and any(TESTBUILD_MARK in c["body"] for c in recent):
-            body += "\n\nIf you were using the test build, you can switch to the release."
-        body += f"\n\n{mark}"
-        print(f"#{number}: comment about {version}")
-        post(number, body, apply)
+
+        suffix = f" ({uid} {change['old_level'] or 'new'} -> {change['new_level']})" if change else ""
+        print(f"#{number}: {', '.join(actions)}{suffix}")
+        if body:
+            post(number, body, apply)
+        if apply and labels_to_remove:
+            edit_args: list[str] = []
+            for lbl in labels_to_remove:
+                edit_args += ["--remove-label", lbl]
+            gh("issue", "edit", str(number), "--repo", REPO, *edit_args)
+        if apply and become_supported:
+            gh("issue", "close", str(number), "--repo", REPO, "--reason", "completed")
 
 
 def _validate_report_block(raw: object) -> dict | None:
@@ -687,10 +1081,21 @@ def main() -> None:
 
     base, notes_file = option("--base", "origin/main"), option("--notes", "")
     before, branch = option("--before", ""), option("--branch", "")
+    previous_devices_file = option("--previous-devices", "")
+    devices_file = option("--devices", "")
     if args[:1] == ["testbuild"] and len(args) == 4:
         testbuild(args[1], args[2], args[3], base, apply, before, branch)
     elif args[:1] == ["release"] and len(args) == 3:
-        release(args[1], args[2], Path(notes_file).read_text() if notes_file else "", apply)
+        prev_devs = _load_devices_file(previous_devices_file) if previous_devices_file else None
+        curr_devs = _load_devices_file(devices_file) if devices_file else None
+        release(
+            args[1],
+            args[2],
+            Path(notes_file).read_text() if notes_file else "",
+            apply,
+            previous_devices=prev_devs,
+            current_devices=curr_devs,
+        )
     elif args[:1] == ["waiting"] and len(args) == 2:
         waiting(args[1], apply)
     else:

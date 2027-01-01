@@ -17,7 +17,7 @@ export interface Unconfirmed {
   device: string;
   /** What is still missing: the wizard opens on that step. */
   missing: MissingStep;
-  /** The name the sidebar shows. */
+  /** The name the list of devices shows. */
   name: string;
   /** The device in the wizard's list: the wizard opens with it picked. */
   candidate: Candidate;

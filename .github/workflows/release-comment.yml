@@ -1,8 +1,10 @@
 name: Release comment
 
 # Once a release is published (not a draft, not a pre-release): the open issues its CHANGELOG notes name
-# ("#30") get one comment with the link and the line, unless the maintainer already said it (tools/notify.py).
-# Nothing is closed.
+# (including folded <details> entries) and open device request / test report issues matching devices added or
+# upgraded since the previous release's site/devices.json get one comment with the link (tools/notify.py).
+# Issues for devices confirmed as supported in this release have obsolete labels removed and are closed as
+# completed; read-only / experimental ones only have "ready to add" removed and stay open.
 on:
   release:
     types: [published]

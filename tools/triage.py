@@ -1649,9 +1649,10 @@ def primary_id(issue: dict, receivers: frozenset[str] = frozenset()) -> str | No
     (receiver_ids): with no other id the issue has none, and is linked to nothing. Only the id is compared, never the title."""
     body = issue.get("body") or ""
     block = read_block(body)
-    answers = fields(without_block(body))
+    stripped = without_block(body)
+    answers = fields(stripped)
     answers = from_block(answers, block, app_report(answers))
-    saw = answers.get("What PeriHub saw", "") or "\n".join(app_report(answers) or []) or body
+    saw = answers.get("What PeriHub saw", "") or "\n".join(app_report(answers) or []) or stripped
     reported, typed = request_ids(answers, saw)
     ids = [usb.lower() for usb in (reported or typed) if usb.lower() not in receivers]
     return ids[0] if ids else None
