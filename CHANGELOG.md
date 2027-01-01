@@ -4,6 +4,11 @@
 Added, Performance, Changed, Fixed, Security, Removed, Known limitations. The release notes on
 GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the sections. -->
 
+## Unreleased
+
+### New devices
+- SteelSeries Rival 3 Wireless Gen 2 confirmed on real hardware by a tester ([#590](https://github.com/hex-dump/perihub/issues/590)): now supported.
+
 ## 0.21.0 — 2027-01-01
 
 Happy 2027! PeriHub now opens on your devices, with a new top bar, app profiles and a mouse profile lock. Search, drag or right-click to assign mouse buttons, and preview game lighting colours on screen. Special thanks to @poncho-ajmv for the redesign and to everyone who tested hardware and reported issues.
