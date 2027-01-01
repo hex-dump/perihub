@@ -2602,5 +2602,371 @@ class TriageCommentAndSummary(unittest.TestCase):
         self.assertIn("&lt;script&gt;'bad' line", injected)
 
 
+class SaveTestDpiGuard(unittest.TestCase):
+    """Regression guard for report #505: passed DPI save test checks whose readback contradicts the header."""
+
+    RAZER_DEV = {
+        "family": "razer",
+        "brand": "Razer",
+        "name": "Orochi 2011",
+        "kind": "mouse",
+        "level": "experimental",
+        "usb_ids": ["1532:0013"],
+    }
+    RAZER_BASE = (
+        f"PeriHub {LATEST} on windows x86_64\n"
+        "Device: Razer Orochi 2011 (mouse), USB ID 1532:0013, protocol from OpenRazer (GPL-2.0)\n"
+        "Firmware: 1.00\n"
+        "DPI levels: 800 / 1600 / 3200, polling: 1000 Hz\n"
+        "Changes: available (experimental)"
+    )
+    RAZER_ANSWERS = {"name": "yes", "dpi": "yes", "polling": "yes"}
+    SAVE_505 = (
+        "Save test (run by PeriHub after the tester agreed, peripheral): "
+        "the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+        "  write_roundtrip: passed (read back 1650 DPI)\n"
+        "  restored: passed (read back 1600 DPI)"
+    )
+    CHECKS_505 = {
+        "write_roundtrip": "passed",
+        "found_again": "n/a",
+        "kept_after_replug": "n/a",
+        "restored": "passed",
+        "undo_restored": "n/a",
+    }
+
+    def razer_report(self, save_section: str = "") -> str:
+        return self.RAZER_BASE + (f"\n\n{save_section}" if save_section else "")
+
+    def razer_issue(self, save_section: str, checks: dict | None = None, *, direct: bool = False, labels=("test report",), number=505):
+        meta = block("1532:0013", self.RAZER_ANSWERS, self.CHECKS_505 if checks is None else checks, brand="Razer")
+        return short_issue(self.razer_report(save_section), meta, labels=labels, number=number, direct=direct)
+
+    def codes(self, diag: dict) -> set[str]:
+        return {r["code"] for r in diag.get("reasons", [])}
+
+    def run_cli(self, payload: dict, tmp: str, *, comment_mode: bool = False, released: list[dict] | None = None) -> tuple[dict, str]:
+        import contextlib, io
+        event = Path(tmp) / "event.json"
+        summary = Path(tmp) / "summary.md"
+        event.write_text(json.dumps(payload), encoding="utf-8")
+        out, old = io.StringIO(), sys.argv
+        argv = ["triage.py", str(event), LATEST]
+        if released is not None:
+            rel_file = Path(tmp) / "released.json"
+            rel_file.write_text(json.dumps({"devices": released}), encoding="utf-8")
+            argv.append(str(rel_file))
+        argv.extend(["--summary", str(summary)])
+        if comment_mode:
+            argv.append("--comment")
+        sys.argv = argv
+        try:
+            with contextlib.redirect_stdout(out):
+                triage.main()
+        finally:
+            sys.argv = old
+        md = summary.read_text(encoding="utf-8") if summary.exists() else ""
+        return json.loads(out.getvalue()), md
+
+    def test_505_exact_regression_short_form_and_direct_issue(self):
+        devices = DEVICES + [self.RAZER_DEV]
+        for direct in (False, True):
+            with self.subTest(direct=direct):
+                issue = self.razer_issue(self.SAVE_505, direct=direct)
+                result = run(issue, devices=devices)
+                self.assertNotIn("confirm", result)
+                self.assertNotIn("issue", result)
+                self.assertIn("needs maintainer", result["labels"])
+                self.assertNotIn("waiting for reporter", result["labels"])
+                self.assertNotIn("empty_report", result)
+                self.assertNotIn("asks_author", result)
+                comment = result["comment"] or ""
+                self.assertIn("A maintainer will review", comment)
+                self.assertIn("don’t need to run the test again", comment)
+                self.assertNotIn("?", comment)
+                self.assertNotIn("please", comment.lower())
+                self.assertIn("save_test_dpi_mismatch", {r["code"] for r in result["diagnosis"]})
+                md = triage.summary_markdown(result)
+                self.assertIn("save_test_dpi_mismatch", md)
+                self.assertIn("1650 DPI", md)
+                self.assertIn("1600 DPI", md)
+
+        # Already labelled "needs maintainer": not duplicated.
+        already = self.razer_issue(self.SAVE_505, labels=("test report", "needs maintainer"))
+        res_already = run(already, devices=devices)
+        self.assertNotIn("needs maintainer", res_already["labels"])
+        self.assertNotIn("confirm", res_already)
+
+    def test_single_check_contradictions(self):
+        devices = DEVICES + [self.RAZER_DEV]
+        cases = (
+            (
+                "write_roundtrip_only",
+                "write_roundtrip: passed (read back 1650 DPI)\n  restored: passed (read back 800 DPI)",
+                {"write_roundtrip": "passed", "restored": "passed"},
+                "write_roundtrip read back 1650 DPI, expected 850 DPI",
+                "restored read back",
+            ),
+            (
+                "restored_only",
+                "write_roundtrip: passed (read back 850 DPI)\n  restored: passed (read back 1600 DPI)",
+                {"write_roundtrip": "passed", "restored": "passed"},
+                "restored read back 1600 DPI, expected 800 DPI",
+                "write_roundtrip read back",
+            ),
+            (
+                "kept_after_replug",
+                "write_roundtrip: passed (read back 850 DPI)\n  found_again: passed\n  kept_after_replug: passed (read back 1650 DPI)\n  restored: passed (read back 800 DPI)",
+                {"write_roundtrip": "passed", "found_again": "passed", "kept_after_replug": "passed", "restored": "passed"},
+                "kept_after_replug read back 1650 DPI, expected 850 DPI",
+                "write_roundtrip read back",
+            ),
+            (
+                "undo_restored",
+                "write_roundtrip: passed (read back 850 DPI)\n  restored: passed (read back 800 DPI)\n  undo_restored: passed (read back 1600 DPI)",
+                {"write_roundtrip": "passed", "restored": "passed", "undo_restored": "passed"},
+                "undo_restored read back 1600 DPI, expected 800 DPI",
+                "restored read back",
+            ),
+        )
+        for name, body, checks, expected, absent in cases:
+            with self.subTest(name):
+                header = "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n  "
+                result = run(self.razer_issue(header + body, checks), devices=devices)
+                self.assertNotIn("confirm", result)
+                self.assertIn("needs maintainer", result["labels"])
+                msg = next(r["message"] for r in result["diagnosis"] if r["code"] == "save_test_dpi_mismatch")
+                self.assertEqual(msg, f"Save test DPI readback contradicted the save test ({expected}).")
+                self.assertNotRegex(msg, rf"\b{re.escape(absent)}\b")
+
+    def test_json_passed_overrides_text_status_and_unicode_arrow(self):
+        lines = [
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI → 850 DPI, for this session only",
+            "  write_roundtrip: failed (read back 1650 DPI)",
+            "  restored: passed (read back 800 DPI)",
+        ]
+        mismatches = triage.save_test_dpi_contradictions(lines, {"checks": {"write_roundtrip": "passed", "restored": "passed"}})
+        self.assertEqual(mismatches, ["write_roundtrip read back 1650 DPI, expected 850 DPI"])
+
+    def test_multiple_save_tests_are_tracked_independently(self):
+        devices = DEVICES + [self.RAZER_DEV]
+        two_ok = (
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+            "  write_roundtrip: passed (read back 850 DPI)\n"
+            "  restored: passed (read back 800 DPI)\n\n"
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 2, 1600 DPI -> 1650 DPI, for this session only\n"
+            "  write_roundtrip: passed (read back 1650 DPI)\n"
+            "  restored: passed (read back 1600 DPI)"
+        )
+        ok_res = run(self.razer_issue(two_ok), devices=devices)
+        self.assertEqual(ok_res["confirm"], {"usb": "1532:0013"})
+        self.assertIsNone(ok_res["comment"])
+
+        second_bad = (
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+            "  write_roundtrip: passed (read back 850 DPI)\n"
+            "  restored: passed (read back 800 DPI)\n\n"
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 2, 1600 DPI -> 1650 DPI, for this session only\n"
+            "  write_roundtrip: passed (read back 850 DPI)\n"
+            "  restored: passed (read back 800 DPI)"
+        )
+        bad_res = run(self.razer_issue(second_bad), devices=devices)
+        self.assertNotIn("confirm", bad_res)
+        self.assertIn("needs maintainer", bad_res["labels"])
+        msg = next(r["message"] for r in bad_res["diagnosis"] if r["code"] == "save_test_dpi_mismatch")
+        self.assertIn("write_roundtrip read back 850 DPI, expected 1650 DPI", msg)
+        self.assertIn("restored read back 800 DPI, expected 1600 DPI", msg)
+
+        non_dpi_after = (
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+            "  write_roundtrip: passed (read back 850 DPI)\n"
+            "  restored: passed (read back 800 DPI)\n\n"
+            "Save test (run by PeriHub after the tester agreed, peripheral): the polling rate, 1000 Hz -> 500 Hz, for this session only\n"
+            "  write_roundtrip: passed (read back 500 Hz)\n"
+            "  restored: passed (read back 1600 DPI)"
+        )
+        self.assertEqual(run(self.razer_issue(non_dpi_after), devices=devices)["confirm"], {"usb": "1532:0013"})
+
+        # A blank line ends the active save test block.
+        after_blank = [
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only",
+            "  write_roundtrip: passed (read back 850 DPI)",
+            "",
+            "  restored: passed (read back 1600 DPI)",
+        ]
+        self.assertEqual(triage.save_test_dpi_contradictions(after_blank), [])
+
+    def test_preserved_formats_and_honest_failed_save_test(self):
+        devices = DEVICES + [self.RAZER_DEV]
+        legitimate_sections = (
+            (
+                "matching_dpi",
+                "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+                "  write_roundtrip: passed (read back 850 DPI)\n"
+                "  restored: passed (read back 800 DPI)",
+                self.CHECKS_505,
+            ),
+            (
+                "no_numeric_readback",
+                "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+                "  write_roundtrip: passed\n"
+                "  restored: passed",
+                self.CHECKS_505,
+            ),
+            (
+                "seen_by_tester",
+                "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+                "  write_roundtrip: passed (seen by the tester)\n"
+                "  restored: passed (seen by the tester)",
+                self.CHECKS_505,
+            ),
+            (
+                "not_offered",
+                "Save test: not offered (it cannot report its settings, so a save could not be checked.)",
+                {},
+            ),
+            (
+                "polling_hz",
+                "Save test (run by PeriHub after the tester agreed, peripheral): the polling rate, 1000 Hz -> 500 Hz, for this session only\n"
+                "  write_roundtrip: passed (read back 500 Hz)\n"
+                "  restored: passed (read back 1000 Hz)",
+                self.CHECKS_505,
+            ),
+            (
+                "brightness_pct",
+                "Save test (run by PeriHub after the tester agreed, peripheral): the brightness, 100% -> 50%, for this session only\n"
+                "  write_roundtrip: passed (read back 50%)\n"
+                "  restored: passed (read back 100%)",
+                self.CHECKS_505,
+            ),
+            (
+                "lighting_color",
+                "Save test (run by PeriHub after the tester agreed, peripheral): the lighting colour, Red -> Blue, for this session only\n"
+                "  write_roundtrip: passed (seen by the tester)\n"
+                "  restored: passed (seen by the tester)",
+                self.CHECKS_505,
+            ),
+            (
+                "logitech_receiver_restore_detail",
+                "Save test (run by PeriHub after the tester agreed, logitech-receiver): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+                "  write_roundtrip: passed (read back 850 DPI)\n"
+                "  restored: passed (the device's own DPI, 1600 DPI; it showed 800 DPI before the test)",
+                self.CHECKS_505,
+            ),
+            (
+                "no_save_test_section",
+                "",
+                {},
+            ),
+        )
+        for name, section, checks in legitimate_sections:
+            with self.subTest(name):
+                result = run(self.razer_issue(section, checks), devices=devices)
+                self.assertEqual(result.get("confirm"), {"usb": "1532:0013"}, name)
+                self.assertNotIn("needs maintainer", result["labels"])
+                self.assertIsNone(result["comment"])
+
+        # Honest failed save test: rejected by unclean_block, NOT flagged as save_test_dpi_mismatch or routed to needs maintainer.
+        honest_fail = (
+            "Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 850 DPI, for this session only\n"
+            "  write_roundtrip: failed (read back 800 DPI)\n"
+            "  restored: passed (read back 800 DPI)"
+        )
+        fail_checks = {**self.CHECKS_505, "write_roundtrip": "failed"}
+        fail_res = run(self.razer_issue(honest_fail, fail_checks), devices=devices)
+        self.assertNotIn("confirm", fail_res)
+        self.assertNotIn("needs maintainer", fail_res["labels"])
+        self.assertIsNone(fail_res["comment"])
+        codes = {r["code"] for r in fail_res["diagnosis"]}
+        self.assertIn("unclean_block", codes)
+        self.assertNotIn("save_test_dpi_mismatch", codes)
+
+    def test_all_entrypoints_block_and_report_contradictions(self):
+        devices = DEVICES + [self.RAZER_DEV]
+        meta = {"v": 1, "form": "test", "usb": "1532:0013", "answers": self.RAZER_ANSWERS, "checks": self.CHECKS_505}
+        lines = self.razer_report(self.SAVE_505).splitlines()
+
+        # confirm_device / diagnose_device
+        confirmed, reasons = triage.diagnose_device(lines, {}, devices, meta)
+        self.assertIsNone(confirmed)
+        self.assertIn("save_test_dpi_mismatch", {r["code"] for r in reasons})
+        self.assertIsNone(triage.confirm_device(lines, {}, devices, meta))
+
+        # confirm_mouse / diagnose_mouse
+        mouse_lines = (MOUSE + "\n\n" + self.SAVE_505.replace("peripheral", "logitech-memory")).splitlines()
+        mouse_meta = {
+            "v": 1,
+            "form": "test",
+            "usb": "046d:c08f",
+            "answers": {"name": "yes", "profile": "yes", "dpi": "yes"},
+            "checks": {"write_roundtrip": "passed", "found_again": "passed", "kept_after_replug": "passed", "restored": "passed"},
+        }
+        m_confirmed, m_reasons = triage.diagnose_mouse(mouse_lines, {}, devices, TESTED, mouse_meta)
+        self.assertIsNone(m_confirmed)
+        self.assertIn("save_test_dpi_mismatch", {r["code"] for r in m_reasons})
+        self.assertIsNone(triage.confirm_mouse(mouse_lines, {}, devices, TESTED, mouse_meta))
+
+        # confirmation / confirmation_diagnosis including a test-branch device
+        branch_dev = [{**self.RAZER_DEV}]
+        branch_report = self.razer_report(self.SAVE_505).replace(
+            f"PeriHub {LATEST}", f"PeriHub {LATEST} (test build test/orochi@abc1234)"
+        )
+        branch_answers = {"Device type": "Mouse", "Test report": f"```text\n{branch_report}\n```"}
+        diag = triage.confirmation_diagnosis(
+            branch_answers, LATEST, [], [], TESTED, branches={"test/orochi": branch_dev}, block=meta
+        )
+        self.assertIsNone(diag["confirmed"])
+        self.assertIn("save_test_dpi_mismatch", self.codes(diag))
+        self.assertIsNone(
+            triage.confirmation(branch_answers, LATEST, [], [], TESTED, branches={"test/orochi": branch_dev}, block=meta)
+        )
+
+        # triage (issue opened)
+        issue = self.razer_issue(self.SAVE_505)
+        triage_res = run(issue, devices=devices)
+        self.assertNotIn("confirm", triage_res)
+        self.assertIn("needs maintainer", triage_res["labels"])
+        self.assertIn("save_test_dpi_mismatch", {r["code"] for r in triage_res["diagnosis"]})
+
+        # triage_comment (issue_comment created)
+        comment_obj = {"id": 999, "user": {"login": "tester505", "type": "User"}, "body": issue["body"]}
+        comment_res = triage.triage_comment({"number": 505, "state": "open", "labels": []}, comment_obj, LATEST, devices, tested=TESTED)
+        self.assertNotIn("confirm", comment_res)
+        self.assertIsNone(comment_res["comment"])
+        self.assertEqual(comment_res["labels"], [])
+        self.assertIn("save_test_dpi_mismatch", {r["code"] for r in comment_res["diagnosis"]})
+
+        # main() CLI entrypoint in both issue mode and --comment mode (with an isolated released.json)
+        from tempfile import TemporaryDirectory
+        cli_dev = {**self.RAZER_DEV, "name": "Guard Test Mouse", "usb_ids": ["1532:fffe"]}
+        cli_report = (
+            self.razer_report(self.SAVE_505)
+            .replace("Razer Orochi 2011", "Razer Guard Test Mouse")
+            .replace("1532:0013", "1532:fffe")
+        )
+        cli_meta = block("1532:fffe", self.RAZER_ANSWERS, self.CHECKS_505, brand="Razer")
+        cli_issue_obj = short_issue(cli_report, cli_meta, number=505)
+        cli_comment_obj = {"id": 999, "user": {"login": "tester505", "type": "User"}, "body": cli_issue_obj["body"]}
+        with TemporaryDirectory() as tmp:
+            cli_issue, issue_md = self.run_cli({"issue": cli_issue_obj}, tmp, comment_mode=False, released=[cli_dev])
+            self.assertNotIn("confirm", cli_issue)
+            self.assertIn("needs maintainer", cli_issue["labels"])
+            self.assertTrue((cli_issue["comment"] or "").endswith(triage.MARK))
+            self.assertNotIn(triage.EMPTY_REPORT, cli_issue["comment"] or "")
+            self.assertNotIn(triage.ASKS_AUTHOR, cli_issue["comment"] or "")
+            self.assertIn("save_test_dpi_mismatch", issue_md)
+
+            cli_comment, comment_md = self.run_cli(
+                {"issue": {"number": 505, "state": "open", "labels": []}, "comment": cli_comment_obj},
+                tmp,
+                comment_mode=True,
+                released=[cli_dev],
+            )
+            self.assertNotIn("confirm", cli_comment)
+            self.assertIsNone(cli_comment["comment"])
+            self.assertEqual(cli_comment["labels"], [])
+            self.assertIn("save_test_dpi_mismatch", comment_md)
+
+
 if __name__ == "__main__":
     unittest.main()

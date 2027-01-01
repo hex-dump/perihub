@@ -63,6 +63,7 @@ EMPTY_REPORT = "<!-- perihub-empty-report -->"
 # channel): the reminder bot (tools/remind.py) follows it up as it does the maintainer's questions.
 ASKS_AUTHOR = "<!-- perihub-asks-author -->"
 WAITING = "waiting for reporter"
+NEEDS_MAINTAINER = "needs maintainer"
 LOGITECH = "046d"
 DEVICES_MD = "https://github.com/hex-dump/perihub/blob/main/docs/devices.md"
 TEST_FORM = "https://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml"
@@ -922,6 +923,56 @@ TRANSCRIPT = "Transcript (every request and answer"
 WRITES_HEADER = "Writes this session:"
 # The lines Test my device adds after the app's report and the write log (reportWizard.ts answersText, saveTest.ts).
 WIZARD_ADDED = ("Checked by the tester", "Save test")
+SAVE_TEST_HEADER = re.compile(r"^\s*Save test\b", re.I)
+SAVE_TEST_DPI = re.compile(r"^\s*Save test\s*\([^)]*\):.*?\b([0-9]{1,9})\s*DPI\s*(?:->|→)\s*([0-9]{1,9})\s*DPI\b", re.I)
+SAVE_TEST_CHECK = re.compile(
+    r"^\s*(write_roundtrip|found_again|kept_after_replug|restored|undo_restored)\s*:\s*([a-z/]+)(?:\s*\((.*)\))?\s*$",
+    re.I,
+)
+READ_BACK_DPI = re.compile(r"\bread back\s+([0-9]{1,9})\s*DPI\b", re.I)
+
+
+def save_test_dpi_contradictions(lines: list[str], block: dict | None = None) -> list[str]:
+    """Contradictions where a passed DPI save test check read back a different DPI than its save test header."""
+    lines = without_transcript(lines)
+    if lines is None:
+        return []
+    checks = block.get("checks", {}) if isinstance(block, dict) else {}
+    if not isinstance(checks, dict):
+        checks = {}
+    active: tuple[int, int] | None = None
+    mismatches: list[str] = []
+    for line in lines:
+        dpi = SAVE_TEST_DPI.match(line)
+        if dpi:
+            active = (int(dpi.group(1)), int(dpi.group(2)))
+            continue
+        if SAVE_TEST_HEADER.match(line):
+            active = None
+            continue
+        if active is None:
+            continue
+        chk = SAVE_TEST_CHECK.match(line)
+        if not chk:
+            active = None
+            continue
+        check_id, status, detail = chk.group(1).lower(), chk.group(2).lower(), chk.group(3) or ""
+        restored_dpi, proposed_dpi = active
+        if check_id in ("write_roundtrip", "kept_after_replug"):
+            want = proposed_dpi
+        elif check_id in ("restored", "undo_restored"):
+            want = restored_dpi
+        else:
+            continue
+        read_back = READ_BACK_DPI.search(detail)
+        if not read_back:
+            continue
+        got = int(read_back.group(1))
+        if (status == "passed" or checks.get(check_id) == "passed") and got != want:
+            mismatches.append(f"{check_id} read back {got} DPI, expected {want} DPI")
+            if len(mismatches) == 4:
+                break
+    return mismatches
 
 
 def ticked(value: str) -> set[str]:
@@ -1147,6 +1198,16 @@ def diagnose_device(
         )
     if trouble_in(lines):
         reasons.append(_reason("trouble_in_report", "Report contains an error or trouble indicator.", usb=uid))
+    matched_block = block if block and usb_id(str(block.get("usb", ""))) == uid else None
+    dpi_mismatches = save_test_dpi_contradictions(lines, matched_block)
+    if dpi_mismatches:
+        reasons.append(
+            _reason(
+                "save_test_dpi_mismatch",
+                f"Save test DPI readback contradicted the save test ({'; '.join(dpi_mismatches)}).",
+                usb=uid,
+            )
+        )
     if reasons:
         return None, reasons
     return {"usb": uid}, []
@@ -1236,6 +1297,16 @@ def diagnose_mouse(
         reasons.append(_reason("features_not_read", "Mouse report says 'Features' were not read.", usb=uid))
     if trouble_in(lines):
         reasons.append(_reason("trouble_in_report", "Mouse report contains an error or trouble indicator.", usb=uid))
+    matched_block = block if block and usb_id(str(block.get("usb", ""))) == uid else None
+    dpi_mismatches = save_test_dpi_contradictions(lines, matched_block)
+    if dpi_mismatches:
+        reasons.append(
+            _reason(
+                "save_test_dpi_mismatch",
+                f"Save test DPI readback contradicted the save test ({'; '.join(dpi_mismatches)}).",
+                usb=uid,
+            )
+        )
 
     if block and usb_id(str(block.get("usb", ""))) == uid:
         if not block_clean(block, uid, MOUSE_ANSWERS, MOUSE_CHECKS):
@@ -1532,6 +1603,15 @@ def triage(
                 result["issue"] = issue["number"]
             elif diag["reasons"]:
                 result["diagnosis"] = diag["reasons"]
+                mismatch = next((r for r in diag["reasons"] if r.get("code") == "save_test_dpi_mismatch"), None)
+                if mismatch:
+                    if NEEDS_MAINTAINER not in present and NEEDS_MAINTAINER not in result["labels"]:
+                        result["labels"].append(NEEDS_MAINTAINER)
+                    if not result["comment"]:
+                        result["comment"] = (
+                            "Thanks for testing! The mouse reported different DPI values than the test expected. "
+                            "A maintainer will review the results. You don’t need to run the test again."
+                        )
     return result
 
 
