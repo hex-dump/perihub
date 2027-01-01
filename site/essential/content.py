@@ -1233,14 +1233,20 @@ def _render_support(src: Path, lang: str) -> str:
     if lang == "it":
         return (
             '<div class="prose">'
-            "<p>Se usi PeriHub, puoi sostenere il mio lavoro. Tutte le funzioni restano gratuite.</p>"
-            f'<p><a class="action" href="{_esc(BUYMEACOFFEE_URL)}">Sostieni PeriHub su Buy Me a Coffee</a></p>'
+            "<p>Un utente mi ha segnalato un errore nel salvataggio del profilo sul suo G305. Dopo la correzione ha scollegato "
+            'e ricollegato il mouse. <a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Gli 850 DPI erano ancora lì.</a></p>'
+            "<p>Se PeriHub ti è utile, puoi aiutarmi a dedicare più tempo a prove e correzioni come questa. "
+            "Tutte le funzioni restano gratuite.</p>"
+            f'<p><a class="action" href="{_esc(BUYMEACOFFEE_URL)}">Sostieni hex-dump su Buy Me a Coffee</a></p>'
             "</div>"
         )
     return (
         '<div class="prose">'
-        "<p>If you use PeriHub, you can support my work. Every feature stays free.</p>"
-        f'<p><a class="action" href="{_esc(BUYMEACOFFEE_URL)}">Support PeriHub on Buy Me a Coffee</a></p>'
+        "<p>A G305 owner reported an error while saving a profile. After the fix, they unplugged it "
+        'and plugged it back in. <a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Still 850 DPI.</a></p>'
+        "<p>If PeriHub helps you, a small donation gives me more time to test devices and work on fixes like this. "
+        "Every feature stays free.</p>"
+        f'<p><a class="action" href="{_esc(BUYMEACOFFEE_URL)}">Support hex-dump on Buy Me a Coffee</a></p>'
         "</div>"
     )
 
