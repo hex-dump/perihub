@@ -15,7 +15,7 @@ to any other device it does not recognize.
 | **Depends on the memory format** | PeriHub checks the format reported by the mouse to determine its support level. |
 | **Recognized** | PeriHub identifies the device without sending commands. |
 
-Use **Test my device** in the sidebar to review readings and submit a report to GitHub. You can skip the optional save test. For Logitech mice with onboard profiles the
+Use **Test my device** under **Tools** to review readings and submit a report to GitHub. You can skip the optional save test. For Logitech mice with onboard profiles the
 level follows the memory format the mouse reports, so one report moves up every mouse that uses
 the same format.
 
@@ -131,6 +131,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   [#33](https://github.com/hex-dump/perihub/issues/33)). The PRO X 2 (wireless id `40a9`, behind a `c54d`
   receiver, [issue #207](https://github.com/hex-dump/perihub/issues/207)) was read on Windows with PeriHub 0.10.0:
   profile format 7 in 16 sectors of 255 bytes, DPI 100 to 44000, polling rates 125 to 8000 Hz, no `0x8070` lights.
+- **PRO X2 SUPERSTRIKE** (profile format 8, [issue #616](https://github.com/hex-dump/perihub/issues/616)) is recognized through its LIGHTSPEED receiver (`c54d`; wireless id `40bd`) and with its USB cable (`046d:c0a8`, tested on Windows, not yet on Linux), and only read. Its reports showed `0x2202` DPI (100 to 44000, 957 values, both axes; active X/Y 800, lift-off 2), `0x8061` polling rates (125 to 1000 Hz cable, 125 to 8000 Hz receiver; in use 1000 Hz), battery (`0x1004`), no `0x8070` lights, and 16 sectors of 255 bytes in **profile format 8** (blank list and factory profile 1 in comment #3; saved list with CRC `40 37` and saved profile 1 matching factory profile 1 with CRC `2a 38` on USB in comment #6). Because no modified format 8 profile, BHOP Mode, or HITS protocol mapping is documented from USB captures yet, PeriHub sends only reads and does not parse or save format 8 profiles.
 - **G304 X LIGHTSPEED** (profile format 7, [issue #353](https://github.com/hex-dump/perihub/issues/353)) is recognized with a cable (`046d:c0a7`) and through its LIGHTSPEED receiver (`c547`; wireless id `40bc`), and only read like the PRO mice above: `0x2202` DPI (100 to 25600 in steps of 50 on both axes, no lift-off distance), `0x8061` polling rates (125 to 1000 Hz), the battery (`0x1004`), and five profiles of 6 buttons in 16 sectors of 255 bytes; no `0x8070` lights. Nothing is written (format 7 is read-only, and PeriHub never switches its onboard mode).
 - **G309 LIGHTSPEED** (profile format 6, [issue #338](https://github.com/hex-dump/perihub/issues/338)) is recognized through its LIGHTSPEED
   receiver (`c53a`; wireless id `40b1`) and read like the PRO mice above: `0x2202` DPI (100 to 25600, 383 values, one axis, no lift-off
@@ -144,7 +145,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
   PeriHub sends `0x8071` reads only. A save leaves the profile's lighting as it is.
 - **The Logi Bolt receiver** (`046d:c548`) and **the Unifying receivers** (`046d:c52b`, `c532`)
   are recognized. Every device paired with them that answers, mouse or keyboard, gets a page of
-  its own in the sidebar, built from the HID++ features it reports: what kind of device it is, what
+  its own under **Devices**, built from the HID++ features it reports: what kind of device it is, what
   it can do (battery, DPI, SmartShift wheel, programmable buttons…), its battery and DPI as they
   are now, the DPI and polling rates it accepts, and a test report.
   - 🧪 **DPI**, on a device that has adjustable DPI (HID++ 0x2201) and no onboard profiles (with
@@ -247,6 +248,7 @@ These mice speak Logitech's HID++ 2.0 protocol. The list comes from
 | PRO 2 LIGHTSPEED | `046d:c09a` | whole mouse | depends on its memory format | `40a8` |
 | PRO X 2 DEX | `046d:c0a0` | whole mouse | depends on its memory format | `40b8` |
 | PRO X 2 | `046d:c09b` | whole mouse | depends on its memory format | `40a9` |
+| PRO X2 SUPERSTRIKE | `046d:c0a8` | whole mouse | depends on its memory format | `40bd` |
 | G304 X LIGHTSPEED | `046d:c0a7` | whole mouse | depends on its memory format | `40bc` |
 | G309 LIGHTSPEED | wireless only, Bluetooth `046d:b03c` | through a receiver, or its Bluetooth node (whole mouse) | depends on its memory format | `40b1` |
 | G305 | wireless only | through a receiver | depends on its memory format | `4074` |
@@ -269,6 +271,7 @@ the format a mouse reports in PeriHub's test report is what counts.
 | PRO 2 LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #33](https://github.com/hex-dump/perihub/issues/33)) |
 | PRO X 2 DEX | 7 | 255 bytes | PeriHub ([issue #32](https://github.com/hex-dump/perihub/issues/32)) |
 | PRO X 2 | 7 | 255 bytes | PeriHub ([issue #207](https://github.com/hex-dump/perihub/issues/207)) |
+| PRO X2 SUPERSTRIKE | 8 | 255 bytes | PeriHub ([issue #616](https://github.com/hex-dump/perihub/issues/616)) |
 | G304 X LIGHTSPEED | 7 | 255 bytes | PeriHub ([issue #353](https://github.com/hex-dump/perihub/issues/353)) |
 | G309 LIGHTSPEED | 6 | 255 bytes | PeriHub ([issue #338](https://github.com/hex-dump/perihub/issues/338)) |
 | G Pro X Superlight 2 (not recognized yet) | 6, then 7 after a firmware update | | libratbag ([issue #1572](https://github.com/libratbag/libratbag/issues/1572)) |
@@ -301,12 +304,12 @@ kept was undone. No G300 has been tried on Linux yet. Something does not work on
 
 ## Logitech devices on their own connection
 
-👁 Read-only (🧪 experimental for the G815, the G515 LS TKL on its cable and the G915 X, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
+👁 Read-only (🧪 experimental for the G815, the G515 LS TKL on its cable, the G915 on its cable and the G915 X, below): Logitech devices with HID++ 2.0 on a connection of their own, without a receiver (a USB cable, or
 Bluetooth Low Energy), whose HID++ collections use the newer vendor usage page `ff43`
 ([how PeriHub finds them](protocols/logitech-usb-hidpp.md)). Owners have sent reports of what PeriHub reads on some of them; no change has been tried yet.
 Each gets the page of a device PeriHub knows by its features: its name, firmware, the features it
 lists, its battery if it has one, its backlight and the computers it can switch between (Easy-Switch) if it
-reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815, the G515 LS TKL on its cable and the G915 X): the DPI and **Drive the lights** are not
+reports them, and the lighting it reports (zones and effects, brightness, who drives the lights). Nothing is changed, not even in RAM (but for the G815, the G515 LS TKL on its cable, the G915 on its cable and the G915 X): the DPI and **Drive the lights** are not
 offered, and the connection refuses anything but reads. The test report has every answer as it came.
 
 - **PRO K/DA** keyboard ([issue #40](https://github.com/hex-dump/perihub/issues/40)): it was read this way until it got a page of its own, below ([Logitech PRO K/DA](#logitech-pro-kda)).
@@ -338,9 +341,21 @@ offered, and the connection refuses anything but reads. The test report has ever
   [issue #575](https://github.com/hex-dump/perihub/issues/575)): 🧪 experimental. A clean Windows report confirmed its
   name, firmware and brightness, and its `0x8040`, `0x8071` and `0x8081` replies (1 zone, 6 effects, 95 keys, no G keys)
   match the G515 LS TKL behind its receiver (#253). PeriHub drives its lights in host mode and offers saving the
-  startup/shutdown effects and light timers behind the **No warranty** box; no change has been tried on it yet. In the
+  startup/shutdown effects and light timers behind the **No warranty** box. With PeriHub 0.20.0 on Windows 10 (#575),
+  effects, per-key colours, brightness and saved startup/shutdown effects worked. With the host-mode timer fix
+  (`test/logitech-8071-timers-575@876a4fd`), saving `0.5` min and `0.5` min dimmed after ~30 s and turned off with a
+  fade-out via `0x8071` function 8 30 s later; however, the `0x8071` function 7 timers did not survive unplug/replug
+  even in device mode with PeriHub closed, and setting both timers to `0.5` min in device mode turned the lights off
+  directly after ~30 s without dimming. In the
   Windows collection list, interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`), with no typing (no Linux
   descriptor report yet). See [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md) and
+  [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md).
+- **G915** keyboard on its cable (`046d:c33e`, [PR #609](https://github.com/hex-dump/perihub/pull/609)): 🧪 experimental.
+  Linux report descriptors confirm that interface 2 carries only HID++ (`ff00/0001`, `ff00/0002`) with no typing
+  collection, so PeriHub opens it on Linux too. It reads the same features as over LIGHTSPEED (`0x8010` G keys, `0x8020`
+  M keys, `0x8030` MR, `0x8040`, `0x8071` v0, `0x8081` v2 and `0x8100`) and drives its lights in host mode (RAM) behind
+  the **No warranty** box. Reads, G/M/MR key diversion and host-mode lighting protocol replies were verified on Linux;
+  not yet tried on Windows hardware. See [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md) and
   [protocols/logitech-keyboard-lighting.md](protocols/logitech-keyboard-lighting.md).
 - **G915 X** keyboard on its cable (`046d:c359`, [issue #377](https://github.com/hex-dump/perihub/issues/377),
   [issue #476](https://github.com/hex-dump/perihub/issues/476)): 🧪 experimental. An owner's report from Windows confirmed
@@ -348,7 +363,7 @@ offered, and the connection refuses anything but reads. The test report has ever
   the same way (an effect per zone, colours per key, brightness, dimming when idle), behind the **No warranty** box. No
   change has been tried on one yet. It lists no G key feature, so its G keys run no software macros. Interface 2 carries only
   HID++, so it is opened on Linux too.
-- **G512, G512 RGB, G610 Orion, G810 Orion Spectrum, the first G910 id, and the G915 and G915 TKL on their cable**:
+- **G512, G512 RGB, G610 Orion, G810 Orion Spectrum, the first G910 id, and the G915 TKL on its cable**:
   👁 read-only, from the lists of OpenRGB and g810-led (ids only, facts; see
   [protocols/logitech-usb-hidpp.md](protocols/logitech-usb-hidpp.md)). Nobody has sent a report for one yet; they are
   kept closed on Linux until a descriptor shows what their HID++ interface carries.
@@ -386,7 +401,7 @@ offered, and the connection refuses anything but reads. The test report has ever
 | G610 Orion | `046d:c333`, `046d:c338` | — | 👁 Read-only |
 | G810 Orion Spectrum | `046d:c331`, `046d:c337` | — | 👁 Read-only |
 | G910 Orion Spark | `046d:c32b` | — | 👁 Read-only |
-| G915 | `046d:c33e` | — | 👁 Read-only |
+| G915 | `046d:c33e` | interface 2 | 🧪 Experimental |
 | G915 TKL | `046d:c343` | — | 👁 Read-only |
 | Signature M650 L | Bluetooth `046d:b02a` | its Bluetooth node (whole mouse) | 👁 Read-only |
 <!-- end generated -->
@@ -477,25 +492,30 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 | K55 RGB | `1b1c:1b3d` | interface 1 |
 <!-- end generated -->
 
-### Corsair K70 RGB MK.2 (older protocol)
+### Corsair K70 RGB MK.2 and K95 RGB (older protocol)
 
-👁 Read-only: nobody has tried PeriHub on one yet ([issue #491](https://github.com/hex-dump/perihub/issues/491)).
-The K70 RGB MK.2 (`1b1c:1b49`) speaks the same older protocol as the K55 RGB, described in
+- **K70 RGB MK.2 (`1b1c:1b49`)**, ✅ Supported (read-only): confirmed on real hardware ([issue #599](https://github.com/hex-dump/perihub/issues/599), requested in [issue #491](https://github.com/hex-dump/perihub/issues/491)).
+- **K95 RGB (`1b1c:1b11`)**, 👁 Read-only: nobody has tried PeriHub on one yet ([issue #645](https://github.com/hex-dump/perihub/issues/645)). Distinct from the K95 non-RGB (`1b08`), K95 PLATINUM (`1b2d`) and K95 PLATINUM XT (`1b89`).
+
+Both speak the same older protocol as the K55 RGB, described in
 [protocols/corsair-legacy.md](protocols/corsair-legacy.md) from facts in
 [ckb-next](https://github.com/ckb-next/ckb-next) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)
-(GPL: no code was copied) and from the HID descriptor of the request.
+(GPL: no code was copied) and from the HID descriptors of the requests.
 
 - PeriHub reads the identification: firmware, bootloader, polling rate and physical layout. That is the only command it
   sends. Just after the keyboard is plugged in it may not answer for some seconds: the page says so and fills in by itself.
-- **Left out**: the lighting (per key), the polling rate, the profiles stored in the keyboard, key remapping and macros. Nobody has
-  confirmed a keyboard of this protocol yet, and the sources give no way to read any of them back; the reasons are in
-  the protocol page.
-- PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed; the udev rule lists it.
+- **Left out**: the lighting (per key), the polling rate, the profiles stored in the keyboard, key remapping and macros.
+  Nobody has confirmed a write command on a keyboard of this protocol yet, and the sources give no way to read any of
+  them back; the reasons are in the protocol page.
+- PeriHub opens only interface 1 (usage page `ffc2`), which holds nothing that is typed. For the K95 RGB, the Linux
+  udev rule matches only `bcdDevice 0x0308` (firmware `3.08`, verified in #645): earlier firmware revisions (`1.30` and
+  `2.05`) put a keyboard collection or an unverified 112-byte descriptor on interface 1 and stay closed on Linux.
 
 <!-- generated: table k70-rgb-mk2 -->
-| Keyboard | USB ID | Opened on Linux |
-|---|---|---|
-| K70 RGB MK.2 | `1b1c:1b49` | interface 1 |
+| Keyboard | USB ID | Opened on Linux | Level |
+|---|---|---|---|
+| K95 RGB | `1b1c:1b11` | interface 1 | 👁 Read-only |
+| K70 RGB MK.2 | `1b1c:1b49` | interface 1 | ✅ Supported |
 <!-- end generated -->
 
 ### Corsair SCIMITAR RGB, HARPOON RGB and SCIMITAR PRO RGB (older protocol)
@@ -980,7 +1000,7 @@ described in [protocols/logitech-g213.md](protocols/logitech-g213.md).
 - The G213 has no per-key colours, and PeriHub changes nothing else on it.
 - Its HID++ collection (usage page `ff43`) is on interface 1 with two keyboard collections. Windows gives each collection a path of
   its own, and PeriHub opens only the vendor one. On Linux they share one node that also carries what is typed, so PeriHub does not
-  open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as **Not opened (typing)**.
+  open the keyboard there, and the udev rule does not list it. It is still listed under **Devices**, as **Not opened (typing)**.
 
 <!-- generated: table g213 -->
 | Keyboard | USB ID | Opened on Linux |
@@ -1021,7 +1041,7 @@ changed, and wait for the next test.
   ([issue #365](https://github.com/hex-dump/perihub/issues/365)) or `PRO League of Legends` (#393) is shown by that name.
 - Its HID++ collections (usage page `ff43`) are on interface 1 with two keyboard collections. Windows gives each collection a
   path of its own, and PeriHub opens only the two vendor ones. On Linux they share one node that also carries what is typed,
-  so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed in the sidebar, as
+  so PeriHub does not open the keyboard there, and the udev rule does not list it. It is still listed under **Devices**, as
   **Not opened (typing)**, with a page that says why and a test report with its collections and report descriptors.
 
 - **G910 Orion Spectrum** (`046d:c335`, [issue #374](https://github.com/hex-dump/perihub/issues/374)): 🧪 experimental, on
@@ -1407,6 +1427,7 @@ keyboard did not.
 | EVision RGB keyboard 320f 5064 | `320f:5064` | — | ✅ Supported |
 | EVision RGB keyboard 320f 5078 | `320f:5078` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5084 | `320f:5084` | — | 👁 Read-only |
+| EVision MageGee MK-AXE | `320f:50c4` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5041 | `320f:5041` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 5055 | `320f:5055` | — | 👁 Read-only |
 | EVision RGB keyboard 320f 50f6 | `320f:50f6` | — | 👁 Read-only |

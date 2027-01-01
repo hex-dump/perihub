@@ -21,7 +21,7 @@ const shots = [
   // The keyboard page is one screen: the drawn keyboard is at the top, the lighting and keys panels under it.
   ["screenshots/keyboard-lighting.png", "index.html#keyboard:deck", 1160, 780],
   ["screenshots/keyboard-keys.png", "index.html#keyboard:keymap", 1160, 780],
-  ["screenshots/mouse-dpi.png", "index.html#mouse:performance", 1160, 780],
+  ["screenshots/mouse-dpi.png", "index.html#mouse:dpi", 1160, 780],
   ["screenshots/mouse-buttons.png", "index.html#mouse:buttons", 1160, 780],
   ["screenshots/mouse-lighting.png", "index.html#mouse:lighting", 1160, 780],
   // For the website's Razer and Corsair pages: experimental devices, from ?devices=more.

@@ -1484,7 +1484,7 @@ mod tests {
         let d = Fake::new(1650);
         d.plug(1, Some("5f1e9d0c2b7a4e33"), 1650);
         r.note(note(g502()), &d).unwrap();
-        *d.restore_error.borrow_mut() = Some("the mouse rejected the command: 0x05".into());
+        *d.restore_error.borrow_mut() = Some("the device rejected the command: 0x05".into());
         check(&r, &d);
         let outcomes = r.take_results();
         assert!(

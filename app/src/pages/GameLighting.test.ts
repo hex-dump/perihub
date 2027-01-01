@@ -395,6 +395,21 @@ describe("Game lighting", () => {
     expect(api.setGameLighting.mock.calls[0][0].events.low_ammo.enabled).toBe(true);
   });
 
+  it("samples draft colours on screen without writing to devices or saving", async () => {
+    api.gameLighting.mockResolvedValue(info({ config: { enabled: true } }));
+    const { container } = render(GameLighting);
+    await flush();
+    const picker = screen.getByLabelText("Damage colour");
+    const caption = () => container.querySelector("figcaption")?.textContent;
+    await fireEvent.focusIn(picker);
+    await fireEvent.input(picker, { target: { value: "#13da92" } });
+    expect(caption()).toContain("#13DA92");
+    await pick(/^Dota 2/);
+    expect(caption()).not.toContain("#13DA92");
+    expect(api.previewGameLighting).not.toHaveBeenCalled();
+    expect(api.setGameLighting).not.toHaveBeenCalled();
+  });
+
   it("shows only the picked game's own effects, with the shared ones for every game", async () => {
     api.gameLighting.mockResolvedValue(info({ config: { enabled: true } }));
     render(GameLighting);

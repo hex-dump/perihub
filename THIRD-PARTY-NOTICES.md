@@ -702,6 +702,10 @@ was copied.
   `ff43`, usages `0602` (20-byte reports) and `0604` (64-byte reports) (see `docs/protocols/logitech-usb-hidpp.md`),
   and, commit `be4e3c0`, the SinoWealth `258a:010c` 520-byte feature report `0x06`, identification command, model ID byte
   table and unimplemented streaming direct lighting format (see `docs/protocols/sinowealth-keyboard-10c.md`).
+- [aula-rgb-controller](https://github.com/veysiemrah/aula-rgb-controller) (GPL-3.0), commit `3d73b1b`
+  (`tools/protocol_notes.md`): facts only, from its USB capture of an AULA F87 TK (`258a:010c`) showing that the
+  `GET_REPORT` answer to the `06 82 01 00 01 00 06` identification request is 14 bytes long with bytes `0..7` echoing
+  the query (see `docs/protocols/sinowealth-keyboard-10c.md`). No code was copied.
 - [g810-led](https://github.com/MatMoul/g810-led) (GPL-3.0), commit efa3c35: the same lighting commands as sent to the
   Logitech G213 (`src/classes/Keyboard.cpp`, `Keyboard.h`): the numbers of the effect groups and of the wave variants,
   that the keyboard needs no "commit", and the byte of an effect that stores it (see `docs/protocols/logitech-g213.md`);
@@ -835,7 +839,11 @@ was copied.
   same lighting packet and the feature report fallback of the identification (same page). For the Corsair K70 RGB MK.2
   (`1b1c:1b49`, read-only, same page): from ckb-next that its id belongs to the older protocol and where the identification
   holds the physical layout, from the notes the recordings of its siblings' answers and an `lsusb` listing, and from OpenRGB
-  its interface, usage page, layout values and late first answer. From the same notes, for the
+  its interface, usage page, layout values and late first answer. For the Corsair K95 RGB (`1b1c:1b11`, read-only, same
+  page): from ckb-next (`usb.h`, `FIRMWARE.unsigned`) that its id belongs to the older protocol, its 9-bit colour and
+  non-adjustable-rate flags, `NEEDS_UNCLEAN_EXIT`, and firmware `3.08`; from `corsair-protocol` (`lsusb/1b1c/1b11/0130`
+  and `0205`) the USB interface layouts of its earlier firmware revisions; and from OpenRGB its interface (`1`) and usage
+  page (`0xFFC2`). From the same notes, for the
   Corsair SCIMITAR RGB: the DPI settings and their read, the colour packet's shape, the lighting switch for mice and
   the identification's layout, and from OpenRGB the mouse's interface and usage page and its lighting switch; and for
   the Corsair HARPOON RGB (`1b1c:1b3c`, read-only): from ckb-next (`usb.h`) its legacy (non-Bragi) mouse classification

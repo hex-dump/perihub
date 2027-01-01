@@ -1700,6 +1700,13 @@ impl MouseTask {
         Ok(state)
     }
 
+    /// What a profile is from the factory, without changing it.
+    pub fn factory_settings(&mut self, number: u8) -> Result<ProfileSettings> {
+        self.check_number(number)?;
+        let sector = self.read_factory_sector(number)?;
+        self.parse_profile(&sector)
+    }
+
     pub fn restore_factory_profile(&mut self, number: u8) -> Result<MouseState> {
         self.check_writable()?;
         self.check_number(number)?;
@@ -4213,7 +4220,7 @@ mod tests {
             ((feature::DEVICE_INFO, 0), format!("device information (HID++ 0x0003 function 0): {CODE}")),
             ((feature::DEVICE_INFO, 1), format!("firmware (HID++ 0x0003 function 1): {CODE}")),
             ((feature::COLOR_LED_EFFECTS, 0), format!("lighting zones (HID++ 0x8070 function 0): {CODE}")),
-            ((feature::FEATURE_SET, 0), format!("list of features: the mouse rejected the command: {CODE}")),
+            ((feature::FEATURE_SET, 0), format!("list of features: the device rejected the command: {CODE}")),
         ];
         for (request, missing) in cases {
             let mut sim = g502_x();
@@ -4264,7 +4271,7 @@ mod tests {
                 };
                 let failure = MouseTask::open(dev.unwrap(), model_of(G502_X_WIRELESS), true).err().unwrap();
                 assert!(matches!(failure.error, Error::Hidpp(HidppErrorCode(0x05))), "the error stays as it came");
-                let text = format!("the mouse rejected the command: Logitech internal error (0x05), while {step}");
+                let text = format!("the device rejected the command: Logitech internal error (0x05), while {step}");
                 assert_eq!(failure.to_string(), text);
 
                 assert_only_reads(&written, SIM_FEATURES);
@@ -4862,6 +4869,20 @@ mod tests {
         let state = task.state().unwrap();
         assert!(task.save_profile(2, &edited(&state, 2)).is_err());
         assert!(sim.lock().unwrap().written.is_empty());
+    }
+
+    #[test]
+    fn the_factory_settings_are_read_without_writing() {
+        let (mut task, sim) = open_sim(Sim::g502(), G502_HERO, false);
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        sim.lock().unwrap().written.clear();
+        let factory = task.factory_settings(2).unwrap();
+        assert!(sim.lock().unwrap().written.is_empty());
+        assert_ne!(task.state().unwrap().profiles[1].settings, factory);
+        assert_eq!(task.restore_factory_profile(2).unwrap().profiles[1].settings, factory);
+        assert!(task.factory_settings(9).is_err());
+        forget_test_files();
     }
 
     /// The command line cannot count down to an undo: a save from it must never leave one pending, or the next

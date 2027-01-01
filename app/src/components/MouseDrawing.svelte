@@ -43,8 +43,14 @@
     [/Sensei (310|TEN)/, "sensei"],
   ];
 
+  /** A Logitech mouse that is asleep has only its name: "G502 X PLUS" is drawn as "g502-x". */
+  const named = (model: string) => {
+    const slug = model.toLowerCase().replaceAll(" ", "-") + "-";
+    return Object.keys(DRAWINGS).filter((n) => slug.startsWith(n + "-")).sort((a, b) => b.length - a.length)[0];
+  };
+
   export const nameOf = (productId: number, model = "") =>
-    Object.keys(DRAWINGS).find((n) => DRAWINGS[n].includes(productId)) ?? MODELS.find(([name]) => name.test(model))?.[1] ?? "generic";
+    Object.keys(DRAWINGS).find((n) => DRAWINGS[n].includes(productId)) ?? MODELS.find(([name]) => name.test(model))?.[1] ?? named(model) ?? "generic";
 
   /**
    * The mice that have a second drawing, "<name>-side.svg", from their left, and the buttons that are picked on it because
@@ -111,9 +117,14 @@
     /** Where the labels go, once the drawing is measured. */
     spots?: Spot[];
     onpick?: (button: number) => void;
+    /** A right click on a button. */
+    onmenu?: (e: MouseEvent, button: number) => void;
     onhover?: (button: number | null) => void;
+    /** Something is dragged over a button of the drawing, or dropped on it. */
+    ondragto?: (e: DragEvent, button: number | null) => void;
+    ondropon?: (e: DragEvent, button: number | null) => void;
   }
-  let { productId, model, count = 0, side = false, lights, activeProfile = false, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onhover }: Props = $props();
+  let { productId, model, count = 0, side = false, lights, activeProfile = false, height = HEIGHT, selected = -1, hovered = null, spots = $bindable([]), onpick, onmenu, onhover, ondragto, ondropon }: Props = $props();
 
   const drawingId = $props.id();
   const syncedCycleId = `mouse-cycle-sync-${drawingId}`;
@@ -196,7 +207,9 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <svg {width} height={tall} viewBox="0 0 {width} {tall}" aria-hidden="true" style:--logo={lights?.logo} style:--light={lights?.main}
   onclick={(e) => { const b = buttonAt(e); if (b !== null) onpick?.(b); }}
-  onpointermove={(e) => onhover?.(buttonAt(e))} onpointerleave={() => onhover?.(null)}>
+  oncontextmenu={(e) => { if (!onmenu) return; e.preventDefault(); const b = buttonAt(e); if (b !== null) onmenu(e, b); }}
+  onpointermove={(e) => onhover?.(buttonAt(e))} onpointerleave={() => onhover?.(null)}
+  ondragover={(e) => ondragto?.(e, buttonAt(e))} ondrop={(e) => ondropon?.(e, buttonAt(e))}>
   <defs>
     <!-- Light from the top left on the rounded shape of the mouse, and a thin edge of light on each button. -->
     <filter id="mouse-volume" x="-20%" y="-10%" width="140%" height="130%" color-interpolation-filters="sRGB">

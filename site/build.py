@@ -158,7 +158,7 @@ ARTICLES = {
         "Logitech removed Logitech Gaming Software on 31 October 2026. What PeriHub still reads and changes on the G500s, G700s, G9x, G500, G700 and G300.",
     ),
     "logitech-onboard-memory.html": (
-        "Logitech Onboard Memory Without G HUB: What Stays | PeriHub",
+        "Which Logitech settings survive closing G HUB? | PeriHub",
         "What a Logitech G mouse keeps after you remove G HUB, and how PeriHub saves its profiles, DPI, buttons and macros in the mouse, with a backup first.",
     ),
 }

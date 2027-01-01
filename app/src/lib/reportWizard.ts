@@ -15,7 +15,7 @@ import type { IssueDraft } from "./githubSend";
 import { errorText } from "./api";
 import { uniqueBy } from "./unique";
 import { colorName, describe } from "./g300";
-import { english, kindName } from "./logitechFeatures";
+import { english, kindName, logitechName } from "./logitechFeatures";
 import { type Hidden, mergeHidden, redact } from "./redact";
 import { type RequestVerdict, requestVerdict } from "./requestFilter";
 import {
@@ -108,7 +108,7 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
     for (const device of receiver.unsupported) {
       list.push({
         id: `logitech:${hex(receiver.product_id)}-${device.slot}`,
-        name: `Logitech ${device.name ?? kindName(device.kind, english)}`,
+        name: logitechName(device.name ?? kindName(device.kind, english)),
         state: !device.read_only && device.dpi && !device.onboard ? "Experimental" : "Read-only",
         kind: logitechKind(device.kind),
         target: { type: "logitech", receiver, device },

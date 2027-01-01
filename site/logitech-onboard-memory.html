@@ -6,7 +6,7 @@
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "What a Logitech mouse keeps in its onboard memory without G HUB",
+    "headline": "Which Logitech settings survive closing G HUB?",
     "description": "%%DESCRIPTION%%",
     "url": "%%PAGE_URL%%",
     "mainEntityOfPage": "%%PAGE_URL%%",
@@ -30,8 +30,8 @@
         </div>
         <div class="guide-intro">
           <div>
-            <h1>What a Logitech mouse keeps in its onboard memory without G HUB</h1>
-            <p class="lead">A Logitech G mouse with onboard memory carries its profiles with it: DPI levels, buttons, macros, lighting. Remove G HUB and the mouse goes on using them, on any PC. Here is what is stored there and what is not, and how PeriHub reads and writes it, with a backup before every save.</p>
+            <h1>Which Logitech settings survive closing G HUB?</h1>
+            <p class="lead">DPI levels and button assignments saved in the mouse still work when you quit G HUB. Macros that run on your PC need the software to stay open.</p>
             <p class="guide-stamp">Checked against PeriHub %%VERSION%% on 13 December 2026.</p>
           </div>
           <figure class="shot">
@@ -84,8 +84,8 @@
         <section id="quit-test">
           <h2>What still works after I quit PeriHub?</h2>
           <p>Closing the window can leave PeriHub running. Quit from the Windows system tray and reconnect the device before opening the app again.</p>
-          <p>On a <a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a>, check the DPI level in the same onboard profile. A game can no longer trigger an automatic profile change while PeriHub is closed. On an <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a>, key remaps stay on the keyboard, but PeriHub needs to run to restore zone colours after reconnecting.</p>
-          <p>For a <a href="%%ROOT%%devices/logitech-g305.html">G305</a>, check the memory format and connection first. Saving through the receiver can be experimental. Skip the write test if the mouse is read-only.</p>
+          <p>On a <a href="%%ROOT%%devices/logitech-g502-hero.html#setup">G502 HERO</a>, the saved DPI level stays in the active onboard profile, while automatic game profile switching stops until PeriHub runs again. On an <a href="%%ROOT%%devices/steelseries-apex-3-tkl.html#setup">Apex 3 TKL</a>, key remaps stay on the keyboard, but PeriHub needs to run to restore zone colours after reconnecting.</p>
+          <p>On Windows, one <a href="%%ROOT%%devices/logitech-g305.html">G305</a> owner <a href="%%ROOT%%field-reports.html#g305">confirmed that the mouse kept <b>850 DPI</b> after reconnecting</a>. Check the memory format and connection first, because saving through the receiver can be experimental. Skip the write test if the mouse is read-only.</p>
         </section>
 
         <section id="g-hub">

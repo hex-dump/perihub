@@ -267,6 +267,28 @@ keyboard or receiver, or that shows only plain collections and no project lists 
 one, and the other. A request that is not for an input device is closed as not planned; one with no settings channel
 is answered with what was seen (and, when the app asked for it, the program the author named).
 
+## Finding an existing device issue
+
+Run `python3 tools/refresh_report_index.py` from the checkout before a release, then include
+`app/src-tauri/src/github/index.json` in the release preparation commit. This needs GitHub CLI
+access to public issues and the Rust app test dependencies. Only commit the generated index.
+The generator compares candidate lookup against the full matcher for every parseable report.
+The input includes closed issues and pull requests so pagination matches GitHub. Pull requests
+are excluded from the index. Hashes of public model names are lookup keys, not secrets.
+
+The nightly [report index workflow](../.github/workflows/report-index.yml) publishes only
+`v1/index.json` on the separate `report-index` branch. Run it manually on main after the first
+merge. Keep the v1 model normalization and candidate rules compatible with released clients.
+If those rules change, bump the schema and the path together, regenerate the bundled index,
+and check that the previous version can still fall back to its bundled snapshot.
+
+On explicit submission the client tries the public index without credentials. If unavailable
+or invalid it uses the bundled snapshot. It reads changes since the snapshot and verifies
+candidate issues against the authenticated GitHub API before applying the existing matcher.
+The submit lock and cache are local to one running app. Separate installations cannot
+atomically create a single GitHub issue. Never automatically retry a write with an unknown
+outcome. Check the repository before retrying after an interrupted write.
+
 ## Releasing
 
 ```sh

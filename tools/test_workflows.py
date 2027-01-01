@@ -666,7 +666,7 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
             self.assertRegex(text, r"- name: " + re.escape(step) + r"\n\s+" + re.escape(need))
 
     def test_every_non_caller_job_has_timeout_and_callers_do_not(self) -> None:
-        self.assertEqual(len(self.workflows), 26)
+        self.assertEqual(len(self.workflows), 27)
         missing: list[str] = []
         invalid_on_caller: list[str] = []
         for wf in self.workflows.values():
@@ -705,6 +705,7 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
             "winget.yml",
             "confirm.yml",
             "auto-add.yml",
+            "report-index.yml",
         ]
         for wf_name in expected_concurrent:
             with self.subTest(workflow=wf_name):
@@ -834,6 +835,56 @@ class TestWorkflowSafetyAndIdempotency(unittest.TestCase):
             'git checkout -B "$BASE_BRANCH" "refs/remotes/origin/$BASE_BRANCH"',
             confirm_wf.text,
         )
+
+    def test_test_build_publish_validates_refs_and_uses_ancestry_retention(self) -> None:
+        wf = self.workflows["test-build.yml"]
+        publish_text = "\n".join(wf.jobs["publish"].raw_lines)
+        for expected in (
+            'if [[ ! "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$',
+            'if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]',
+            'if [[ -z "$BRANCH" || "$BRANCH" == -*',
+            'main_sha=$(git rev-parse --verify "refs/remotes/origin/main^{commit}")',
+            'latest_tag=$(gh api "repos/$REPO/releases/latest"',
+            '"$latest_tag" != "test-builds"',
+            'git fetch --no-tags origin "+refs/tags/$latest_tag:refs/tags/$latest_tag"',
+            'git rev-parse --verify "refs/tags/$latest_tag^{commit}"',
+            'git log --format=%B "$SHA" ^refs/remotes/origin/main "${others[@]}" -- > "$RUNNER_TEMP/messages.txt"',
+            'if grep -Fxq "test-builds-manifest.json" "$RUNNER_TEMP/existing-assets.txt"; then',
+            'gh release download test-builds --repo "$REPO" --pattern test-builds-manifest.json --dir "$RUNNER_TEMP/prev" --clobber',
+            "--repo-dir .",
+            "--main-ref refs/remotes/origin/main",
+            '--latest-stable-ref "$latest_stable_ref"',
+        ):
+            self.assertIn(expected, publish_text)
+        self.assertNotIn(
+            'gh release download test-builds --repo "$REPO" --pattern test-builds-manifest.json --dir "$RUNNER_TEMP/prev" --clobber 2>/dev/null || true',
+            publish_text,
+        )
+
+    def test_report_index_workflow_contracts(self) -> None:
+        wf = self.workflows["report-index.yml"]
+        self.assertEqual(set(wf.triggers.keys()), {"schedule", "workflow_dispatch"})
+        self.assertEqual(wf.permissions, {})
+        self.assertEqual(set(wf.jobs.keys()), {"generate", "publish"})
+
+        generate = wf.jobs["generate"]
+        publish = wf.jobs["publish"]
+        self.assertEqual(generate.permissions, {"contents": "read", "issues": "read", "pull-requests": "read"})
+        self.assertEqual(publish.permissions, {"contents": "write"})
+        self.assertEqual(generate.runs_on, "ubuntu-22.04")
+
+        generate_text = "\n".join(generate.raw_lines)
+        publish_text = "\n".join(publish.raw_lines)
+        self.assertIn("if: github.ref == 'refs/heads/main'", generate_text)
+        self.assertIn("if: github.ref == 'refs/heads/main'", publish_text)
+        self.assertIn("uses: ./.github/actions/linux-packages", generate_text)
+        self.assertIn("run: python3 tools/refresh_report_index.py", generate_text)
+        self.assertIn("path: app/src-tauri/src/github/index.json", generate_text)
+        self.assertNotIn("actions/checkout@", publish_text)
+        self.assertIn("git -C \"$repo_dir\" commit-tree \"$root_tree\"", publish_text)
+        self.assertIn("git -C \"$repo_dir\" push origin HEAD:refs/heads/report-index", publish_text)
+        self.assertNotIn("--force", publish_text)
+        self.assertNotIn("push -f", publish_text)
 
 
 if __name__ == "__main__":

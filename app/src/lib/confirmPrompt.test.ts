@@ -20,7 +20,7 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("unconfirmedDevices", () => {
-  it("counts an unverified mouse, with the key and the name of the sidebar", () => {
+  it("counts an unverified mouse, with the key and the name of the list of devices", () => {
     const list = unconfirmedDevices({ ...empty(), mouse: mouse(false) });
     expect(list.map((d) => [d.key, d.name])).toEqual([["046d:c08d", "Logitech G502 X"]]);
   });

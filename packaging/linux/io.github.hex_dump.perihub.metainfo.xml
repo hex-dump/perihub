@@ -136,11 +136,13 @@
     <modalias>usb:v046DpC09Dd*</modalias>
     <modalias>usb:v046DpC0A0d*</modalias>
     <modalias>usb:v046DpC0A7d*</modalias>
+    <modalias>usb:v046DpC0A8d*</modalias>
     <modalias>usb:v046DpC246d*</modalias>
     <modalias>usb:v046DpC249d*</modalias>
     <modalias>usb:v046DpC24Ad*</modalias>
     <modalias>usb:v046DpC24Ed*</modalias>
     <modalias>usb:v046DpC332d*</modalias>
+    <modalias>usb:v046DpC33Ed*</modalias>
     <modalias>usb:v046DpC358d*</modalias>
     <modalias>usb:v046DpC359d*</modalias>
     <modalias>usb:v046DpC35Bd*</modalias>
@@ -387,6 +389,7 @@
     <modalias>usb:v1532p022Bd*</modalias>
     <modalias>usb:v1532p02B9d*</modalias>
     <modalias>usb:v1532p02BAd*</modalias>
+    <modalias>usb:v1B1Cp1B11d*</modalias>
     <modalias>usb:v1B1Cp1B1Ed*</modalias>
     <modalias>usb:v1B1Cp1B3Cd*</modalias>
     <modalias>usb:v1B1Cp1B3Dd*</modalias>
@@ -495,6 +498,11 @@
   </provides>
 
   <releases>
+    <release version="0.21.0" date="2027-01-01">
+      <description>
+        <p>Happy 2027! PeriHub now opens on your devices, with a new top bar, app profiles and a mouse profile lock. Search, drag or right-click to assign mouse buttons, and preview game lighting colours on screen. Special thanks to @poncho-ajmv for the redesign and to everyone who tested hardware and reported issues.</p>
+      </description>
+    </release>
     <release version="0.20.0" date="2026-12-29">
       <description>
         <p>PeriHub 0.20.0 shows button assignments directly on compatible Logitech mouse drawings. The wired G502 HERO now syncs its active colour-cycle drawing to live HID++ LED readings and offers optional LED colour correction. Guided reports let you review the data before sharing it on GitHub and reuse an existing issue when the model matches. This release also adds experimental support for the Logitech G515 TKL over USB and the Logitech Alto Keys K98M backlight over Bolt, adds read-only identification for the Corsair SCIMITAR PRO RGB, confirms the Corsair K70 RGB MK.2 as supported, and fixes clicking keys on the SteelSeries Apex 3 TKL in German as well as Logitech receiver checkbox state.</p>

@@ -265,7 +265,7 @@ describe("a mouse with the extended DPI and polling rate features", () => {
 describe("a mouse that could not be opened (issue #379)", () => {
   const failed: UnopenedMouse = {
     product_id: 0xc094, model: "G Pro X Superlight", bluetooth: null, link: null,
-    error: "the mouse rejected the command: Logitech internal error (0x05)", step: "reading the profile list",
+    error: "the device rejected the command: Logitech internal error (0x05)", step: "reading the profile list",
     request: "0x8100 function 5", transcript: '{\n  "format": "perihub-transcript"\n}\n', message: "",
   };
 
@@ -277,7 +277,7 @@ describe("a mouse that could not be opened (issue #379)", () => {
       "Mouse: G Pro X Superlight (not opened)",
       "USB ID: 046d:c094",
       "Connection: USB cable",
-      "Not opened: the mouse rejected the command: Logitech internal error (0x05)",
+      "Not opened: the device rejected the command: Logitech internal error (0x05)",
       "Stopped while: reading the profile list",
       "Request: HID++ 0x8100 function 5",
       "Why: not known",
@@ -454,6 +454,18 @@ describe("receiverTest", () => {
     expect(report).toContain("Features: 0001 v1, 8070 v4");
     expect(report).toContain("LED zones (0x8070): zone 0 at 1, effects 0 1 3");
     expect(report).not.toContain("Receiver: USB cable, USB ID 046d:c339");
+  });
+
+  // Issue #633: 0x0005 on the G610 already starts with "Logitech ".
+  it("does not repeat Logitech when 0x0005 already includes the brand prefix", () => {
+    const g610 = {
+      ...proKda,
+      product_id: 0xc338,
+      unsupported: [{ ...proKda.unsupported[0], name: "Logitech Gaming Keyboard G610" }],
+    };
+    const fields = receiverTest(g610, g610.unsupported[0], "0.20.0", "windows x86_64");
+    expect(fields.model).toBe("Logitech Gaming Keyboard G610");
+    expect(fields.report).toContain("Device index ff: Logitech Gaming Keyboard G610, HID++ 4.2");
   });
 
   // Issue #212: on Linux the interface is left closed, and its descriptors come from sysfs.
@@ -701,6 +713,71 @@ describe("receiverTest", () => {
     );
     expect(receiverTest(bolt, keyboard, "0.8.5", "windows x86_64", { ...back, lighting: hostMode }).report).toContain(
       "Lighting now: brightness 50, on, driven by a program (3)",
+    );
+  });
+
+  it("reports updated light memory separately from connect-time replies (#575)", () => {
+    const lighting = {
+      brightness: null,
+      effects: {
+        zones: [{ index: 0, location: 1, effects: [{ index: 0, id: 1, caps: 1, period_ms: 0 }] }],
+        startup: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+        shutdown: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+        idle_s: 65535,
+        sleep_s: 65535,
+      },
+      keys: [],
+      layout: 4,
+      raw: ["8071 7 (00): 00 00 00 ff ff ff ff"],
+      errors: [],
+    };
+    const keyboard = { ...bolt.unsupported[0], name: "G515 TKL", kind: 0, dpi: null, lighting };
+    const baseLive = { battery: null, dpi: null, saved_dpi: null, lighting: null, host: null, gave_back: null, saved_look: null, host_log: null, drive_at_start: false, waiting: null };
+
+    const same = {
+      ...baseLive,
+      light_memory: {
+        current: {
+          startup: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          shutdown: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          idle_s: 65535,
+          sleep_s: 65535,
+        },
+        pending_undo: false,
+      },
+    };
+    expect(receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", same).report).not.toContain("Light memory now:");
+
+    const updated = {
+      ...baseLive,
+      light_memory: {
+        current: {
+          startup: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          shutdown: { enabled: true, colors: ["#ff0081", "#80aaff"] as [string, string] },
+          idle_s: 30,
+          sleep_s: 30,
+        },
+        pending_undo: false,
+      },
+    };
+    const updatedReport = receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", updated).report.split("\n");
+    expect(updatedReport).toContain("Lights dim after: 65535 s, off 65535 s later");
+    expect(updatedReport).toContain("Lighting replies: 8071 7 (00): 00 00 00 ff ff ff ff");
+    expect(updatedReport).toContain(
+      "Light memory now: startup on (#ff0081 #80aaff), shutdown on (#ff0081 #80aaff), dim after 30 s, off 30 s later",
+    );
+
+    const pending = { ...updated, light_memory: { ...updated.light_memory, pending_undo: true } };
+    expect(receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", pending).report.split("\n")).toContain(
+      "Light memory now: startup on (#ff0081 #80aaff), shutdown on (#ff0081 #80aaff), dim after 30 s, off 30 s later (not kept yet)",
+    );
+
+    const onlyIdle = {
+      ...baseLive,
+      light_memory: { current: { idle_s: 30 }, pending_undo: false },
+    };
+    expect(receiverTest(bolt, keyboard, "0.20.0", "windows x86_64", onlyIdle).report.split("\n")).toContain(
+      "Light memory now: dim after 30 s",
     );
   });
 

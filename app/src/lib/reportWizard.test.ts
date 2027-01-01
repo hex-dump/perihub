@@ -529,6 +529,21 @@ describe("the block", () => {
     expect(reportMeta(first({ peripherals: [peripheral] }), app, {}, {}).brand).toBe("ASUS");
   });
 
+  // Issue #633: 0x0005 on the G610 already starts with "Logitech ".
+  it("does not repeat Logitech in candidate names or report metadata", () => {
+    const g610 = receiver([{ ...device, slot: 0xff, name: "Logitech Gaming Keyboard G610", kind: 0 }], {
+      product_id: 0xc338,
+      name: "USB cable",
+      direct: true,
+      bolt: false,
+      open_slots: [0xff],
+      slots: ["usage page ff43, usage 0602, index ff: HID++ 4.2"],
+    });
+    const c = first({ receivers: [g610] });
+    expect(c.name).toBe("Logitech Gaming Keyboard G610");
+    expect(reportMeta(c, app, { name: "yes" }, {}).name).toBe("Logitech Gaming Keyboard G610");
+  });
+
   it("is an HTML comment that nothing in a name can end", () => {
     const c = first({ corsair: [{ ...corsair, model: "M65 --> <b>" }] });
     const block = machineReportBlock(reportMeta(c, app, {}, {}));

@@ -72,8 +72,9 @@ on a real mouse. In particular, PeriHub has never met a mouse without a profile 
 - Sector sizes seen: 256 (G502 HERO, U1 27.03), 255 (G502 HERO, U1 74.00, #20; G502 X Wireless,
   #15). A 255-byte sector is written as 16 blocks, the last one carrying 15 bytes.
 - Profile formats seen: 1 (G502 Proteus Core, issue #159), 2 (G502 HERO), 3 (G502 X Wireless), 4 (G903 HERO, issues
-  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 10 (G502 X PLUS and G502 X Wireless with newer
-  firmware, issues #490 and #125). libratbag and Solaar read and write formats 1 to 5 with one layout.
+  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 8 (PRO X2 SUPERSTRIKE, issue #616, layout not
+  documented yet), 10 (G502 X PLUS and G502 X Wireless with newer firmware, issues #490 and #125). libratbag and Solaar
+  read and write formats 1 to 5 with one layout.
 
 ## The profile list
 
@@ -683,6 +684,90 @@ say that the layout is not checked: a tester compares them with the official sof
   same): the factory profiles are then shown.
 - Saves wait until a tester confirms the readings, and then follow the memory format, not the
   model, like the others.
+
+### Format 8
+
+The PRO X2 SUPERSTRIKE (wireless id `40bd`, cable id `c0a8` in `0x0003`, behind a `c54d` receiver,
+firmware `BL2 73.00.0011` / `MPM 42.00.0011`, [#616](https://github.com/hex-dump/perihub/issues/616))
+reports `01 08 01 05 01 05 10 00 ff 0a 04` from `0x8100`: memory model 1, **profile format 8**, macro
+format 1, 5 profiles (1 factory), 5 buttons and 16 sectors of 255 bytes. Compared with the PRO X 2
+([#207](https://github.com/hex-dump/perihub/issues/207)), its feature table also lists `0x1b0c v0`,
+`0x9403 v0` (flags `70`) and `0x1e30 v0` (flags `70`), and `0x1877 v0` (flags `70`) instead of `0x1875 v0`.
+
+A follow-up test report on `test/logitech-pro-x2-superstrike-616@bfa80e9` (issue #616, comment #3,
+Windows, `crates/perihub-core/tests/fixtures/transcripts/logitech-pro-x2-superstrike.json`) read:
+
+- `0x2202`: DPI 100 to 44000 (957 values) on X and Y (axes answer `00 05 0f`), and active DPI
+  `00 03 20 03 20 03 20 03 20 02` (X 800, default X 800, Y 800, default Y 800, lift-off distance 2).
+- `0x8061`: cable rates `00 0f` (125 to 1000 Hz), receiver rates `00 7f` (125 to 8000 Hz), rate in
+  use index `3` (1000 Hz).
+- `0x8100`: onboard mode `01` (function 2), active profile `01 01` (function 4, factory profile 1),
+  sector `0x0000` (profile list) all `FF` (255 bytes, blank list so factory profiles are in use),
+  and **factory profile 1** (sector `0x0101`, 255 bytes):
+
+  | Offset | Length | Observed bytes | Notes |
+  |---|---|---|---|
+  | 0–1 | 2 | `03 03` | same position as format 7's wireless/wired rate indexes (`3` = 1000 Hz) |
+  | 2–3 | 2 | `00 00` | same position as format 7's default/shift DPI indexes |
+  | 4–28 | 5 × 5 | `20 03 20 03 02`, `b0 04 b0 04 02`, `40 06 40 06 02`, `60 09 60 09 02`, `80 0c 80 0c 02` | five X/Y/LOD entries little-endian: 800, 1200, 1600, 2400, 3200 DPI, lift-off `2` (matches `0x2202` active DPI) |
+  | 29–37 | 9 | `00 00 00 00 ff 00 ff ff ff` | unknown (offset 37 is `ff`, as in the PRO X 2 DEX's format 7 profiles) |
+  | 38–43 | 6 | `14 08 0c 14 08 0c` | unknown: two identical 3-byte sequences (20, 8, 12) |
+  | 44–47 | 4 | `3c 00 2c 01` | 60 and 300 little-endian (same position as format 7 timeouts) |
+  | 48–67 | 5 × 4 | `80 01 00 01` … `80 01 00 10` | five standard mouse buttons (buttons 1 to 5) |
+  | 68–207 | 140 | all `ff` | blank button, second-layer, and name areas |
+  | 208–229 | 2 × 11 | `03 00 00 00 00 00 1f 40 00 00 00` (twice) | two `0x03` cycling blocks, period 8000 ms, brightness `0` (100 %) |
+  | 230–251 | 2 × 11 | `03 00 00 00 00 00 1f 40 32 00 00` (twice) | two `0x03` cycling blocks, period 8000 ms, brightness `0x32` (50 %) |
+  | 252 | 1 | `03` | same position as format 5/10 animation byte |
+  | 253–254 | 2 | `ff ff` | blank CRC area (factory profile) |
+
+No saved format 8 profile with modified settings has been captured yet, and offsets 29–43
+(including `14 08 0c 14 08 0c`) are undocumented.
+
+A USB cable test report on `test/logitech-pro-x2-superstrike-616@bfa80e9` (issue #616, comment #6,
+Windows 11, `046d:c0a8` directly on USB,
+`crates/perihub-core/tests/fixtures/transcripts/logitech-pro-x2-superstrike-usb.json`) confirmed
+cable communication and read a saved profile list and saved profile 1:
+
+- **Firmware:** `BL2 73.00.0011` / `MPM 42.01.0014` (newer than `MPM 42.00.0011` in comment #3).
+- **Feature table:** still 35 features (excluding root), with two differences compared with
+  comment #3: index `0x0c` reports `0x1b0c v1` (was `v0`), and index `0x10` reports `0x00c3 v1`
+  (was `0x1500 v0`).
+- `0x2202` and `0x8061`: same DPI range (100 to 44000, 957 values, both axes), active DPI
+  (800/800, lift-off distance `2`), polling rate masks (`00 0f` cable, `00 7f` receiver), and
+  active rate index `3` (1000 Hz) as in comment #3.
+- `0x8100`: onboard mode `01` (function 2), active profile `00 01` (function 4, saved profile 1),
+  and three 255-byte sectors:
+  - **Sector `0x0000` (profile list):** `00 01 01 ff 00 02 00 ff 00 03 00 ff 00 04 00 ff 00 05 00 ff`,
+    rest `ff`, CRC-CCITT (initial `0xFFFF`, bytes 0..253) `40 37` (matches stored `40 37`; same
+    entry format and CRC as the G903 HERO of #115 and the G502 X Wireless of #125).
+  - **Sector `0x0001` (saved profile 1):** identical byte-for-byte to factory profile 1 (`0x0101`,
+    in both this USB report and comment #3) except bytes 253–254: `2a 38` (valid CRC-CCITT over
+    bytes 0..253) in `0x0001` versus `ff ff` in `0x0101`.
+  - **Sector `0x0101` (factory profile 1):** identical byte-for-byte to comment #3 (0 diffs).
+
+Four G HUB screenshots attached in issue #616, comment #5 (Windows 11) document the settings G HUB
+exposes for this mouse (UI observations only, not yet mapped to USB commands or profile offsets):
+
+- **Sensitivity:** 5 DPI slots (default 800, 1200, 1600, 2400, 3200, individually enabled, plus an
+  "Advanced" checkbox for X/Y split and lift-off distance), Wireless Report Rate (1000 Hz shown, up
+  to 8000 Hz), Wired Report Rate (1000 Hz), and Hero Sensor Calibration (dropdown, default None).
+- **Assignments:** 5 buttons (Primary Click, Secondary Click, Middle Click, Forward, Back), with
+  DEFAULT and G-SHIFT layers (Commands, Keys, Actions, Macros, System).
+- **Scroll Wheel:** **BHOP Mode** toggle (ignores the first scroll event unless a second arrives
+  within the configured window) and **BHOP Sensitivity** slider (100 ms to 1000 ms).
+- **HITS Configuration** (Haptic Inductive Trigger System): selectable for All (L+R) or per button
+  (Left / Right), with **Actuation Point** (slider 1–10, Short Click to Long Click, default 5 on L
+  and R), **Rapid Trigger** (default Off on L and R), **Click Haptics** (default 3 on L and R), and
+  Pro Presets / HITS Code / Test HITS.
+
+Because `0x0001` still holds factory default values, **no mapping is confirmed yet** for modified
+format 8 fields, BHOP Mode / Sensitivity, HITS settings, or Hero Sensor Calibration. In
+particular, it is not known which of those live in profile offsets 29–43 (where both `0x0001` and
+`0x0101` hold `00 00 00 00 ff 00 ff ff ff 14 08 0c 14 08 0c`) and which use dedicated HID++
+features (such as `0x1b0c`, `0x9403`, `0x1e30`, or `0x1877`). Targeted USB captures
+(`docs/captures.md`) changing one setting at a time are needed before enabling writes. **PeriHub
+does not assume a layout for format 8**: it keeps the mouse strictly read-only, does not parse or
+save format 8 profiles, and reads `0x2202`, `0x8061`, and profile 1 / factory profile 1 read-only.
 
 ## The G604, and a mouse over Bluetooth Low Energy
 

@@ -5,10 +5,11 @@
   import { onDestroy } from "svelte";
   import { api, errorText, type LogitechLive, type ReceiverReport, type UnsupportedReceiverDevice } from "../lib/api";
   import { reportRateLabel } from "../lib/keys";
-  import { EFFECT, capabilities, effectName, gkeysUsable, kindName, layoutName, lightsDrivable, zoneName } from "../lib/logitechFeatures";
+  import { EFFECT, capabilities, effectName, gkeysUsable, kindName, layoutName, lightsDrivable, logitechName, zoneName } from "../lib/logitechFeatures";
   import DeviceHead from "../components/DeviceHead.svelte";
   import ExperimentalNotice from "../components/ExperimentalNotice.svelte";
   import Section from "../components/Section.svelte";
+  import DeviceStage from "../components/DeviceStage.svelte";
   import { acceptNoWarranty, noWarrantyAccepted } from "../lib/noWarranty";
   import { receiverTest } from "../lib/testReport";
   import DeviceTestReport from "../components/DeviceTestReport.svelte";
@@ -44,7 +45,7 @@
   const open = $derived(!!device && !!receiver && receiver.open_slots.includes(device.slot));
   /** A device on its own connection that PeriHub did not open, on purpose (its node carries typing): not a fault. */
   const closed = $derived(!!receiver && receiver.direct && !receiver.reachable && !open);
-  /** Closed because its HID++ shares a node with the typing: said as "Not opened (typing)", as in the sidebar. */
+  /** Closed because its HID++ shares a node with the typing: said as "Not opened (typing)", as in the list of devices. */
   const sharedTyping = $derived(closed && !!device?.read_errors.some((error) => error.includes("shares a device node with the keyboard's typing")));
   /** The DPI can be changed: adjustable DPI and no onboard profiles, whose active profile sets the DPI
    * (as in the core's `dpi_changeable`). */
@@ -191,7 +192,7 @@
 </script>
 
 <DeviceHead
-  title={`Logitech ${name}`}
+  title={logitechName(name)}
   sub={subline}
   status={device && receiver && found
     ? experimental
@@ -231,7 +232,7 @@
 
   {#if device.kind === 0}
     <KeyboardDeck
-      name={`Logitech ${name}`}
+      name={logitechName(name)}
       deviceKey={logitechLayoutKey(receiver, device)}
       device={device.layout}
       g815={receiver.direct && receiver.product_id === 0xc33f}
@@ -247,6 +248,7 @@
     </div>
   {/each}
 
+  <DeviceStage mouse={device.kind === 3} productId={receiver.direct ? receiver.product_id : device.wireless_id}>
   <div class="dev-grid">
     <div class="dev-col">
       {#if changeable && device.dpi}
@@ -297,7 +299,7 @@
                 <p>
                   <b>{t("devices.logitech.askDpi", { name })}</b> {t("devices.logitech.askDpiBody", { kind })}
                 </p>
-                <NoWarranty device={`Logitech ${name}`} bind:accepted={understood} />
+                <NoWarranty device={logitechName(name)} bind:accepted={understood} />
                 <div class="row end">
                   <button onclick={() => ((asking = false), (understood = false))}>{t("devices.qmk.cancel")}</button>
                   <button class="primary" disabled={!understood || readOnly.on} onclick={confirm}>{t("devices.logitech.setDpi")}</button>
@@ -404,6 +406,7 @@
       </Section>
     </div>
   </div>
+  </DeviceStage>
 
   <!-- Linux only: the way to remove the optional rule that opened the receiver. -->
   {#if receiver.unifying && !navigator.userAgent.includes("Windows")}

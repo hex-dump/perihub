@@ -1,0 +1,50 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "258a",
+    "product_id": "010c",
+    "name": "SinoWealth keyboard 258a 010c"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.20.0 on windows x86_64",
+  "source": "issue #610, test report of a ZIFRIEND ZT98 (bcdDevice 0x0103)",
+  "notes": [
+    "Physical model: ZIFRIEND ZT98 (side-printed, Polar Day, Racing Silver Switch), bcdDevice 0x0103 (different revision from issue #558, bcdDevice 0x1100).",
+    "On Windows, GET_REPORT for feature report 0x06 returned 14 bytes (8-byte header echo plus 6-byte payload) rather than 520 bytes, so PeriHub 0.20.0 rejected it as unexpected answer.",
+    "The third retry of the first pass returned 06 82 at bytes 8-9 instead of 03 00, while byte 13 was 0x41 in all six reads."
+  ],
+  "expect": {
+    "problem": null,
+    "editable": false,
+    "can_save": false,
+    "details": [
+      [
+        "Model ID",
+        "0x41"
+      ],
+      [
+        "Detected model",
+        "unknown (0x41)"
+      ]
+    ]
+  },
+  "events": [
+    {"op":"descriptor","data":"06 00 ff 09 01 a1 01 85 06 19 01 29 02 15 00 26 ff 00 75 08 96 07 02 b1 02 c0"},
+    {"op":"feature_set","data":"06 82 01 00 01 00 06","len":520},
+    {"op":"feature_get","report_id":6,"data":"06 82 01 00 01 00 06 00 03 00 00 00 00 41"},
+    {"op":"feature_set","data":"06 82 01 00 01 00 06","len":520},
+    {"op":"feature_get","report_id":6,"data":"06 82 01 00 01 00 06 00 03 00 00 00 00 41"},
+    {"op":"feature_set","data":"06 82 01 00 01 00 06","len":520},
+    {"op":"feature_get","report_id":6,"data":"06 82 01 00 01 00 06 00 06 82 00 00 00 41"},
+    {"op":"mark","text":"latest reading"},
+    {"op":"descriptor","data":"06 00 ff 09 01 a1 01 85 06 19 01 29 02 15 00 26 ff 00 75 08 96 07 02 b1 02 c0"},
+    {"op":"feature_set","data":"06 82 01 00 01 00 06","len":520},
+    {"op":"feature_get","report_id":6,"data":"06 82 01 00 01 00 06 00 03 00 00 00 00 41"},
+    {"op":"feature_set","data":"06 82 01 00 01 00 06","len":520},
+    {"op":"feature_get","report_id":6,"data":"06 82 01 00 01 00 06 00 03 00 00 00 00 41"},
+    {"op":"feature_set","data":"06 82 01 00 01 00 06","len":520},
+    {"op":"feature_get","report_id":6,"data":"06 82 01 00 01 00 06 00 03 00 00 00 00 41"}
+  ]
+}

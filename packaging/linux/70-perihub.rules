@@ -74,6 +74,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09a", TAG+="uacc
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a0", TAG+="uaccess"
 # Logitech PRO X 2
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09b", TAG+="uaccess"
+# Logitech PRO X2 SUPERSTRIKE
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a8", TAG+="uaccess"
 # Logitech G304 X LIGHTSPEED
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a7", TAG+="uaccess"
 # Logitech G309 LIGHTSPEED
@@ -95,6 +97,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c36a", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c358", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Logitech G915 X
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c359", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Logitech G915
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c33e", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Logitech Signature M650 L (read only)
 # Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
 KERNEL=="hidraw*", KERNELS=="0005:046D:B02A.*", TAG+="uaccess"
@@ -816,13 +820,18 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0141", ENV{ID_USB
 # Cooler Master MM730
 KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0165", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
+# Corsair K70 RGB MK.2 and K95 RGB, keyboards of the older protocol (read only; facts from ckb-next and OpenRGB):
+# their control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays
+# closed. For the K95 RGB (1b1c:1b11), only bcdDevice 0308 (firmware 3.08, verified in #645) is opened: earlier revisions
+# (1.30 and 2.05) put a keyboard collection or an unverified 112-byte descriptor on interface 1.
+# Corsair K95 RGB (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b11", ATTRS{bcdDevice}=="0308", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 RGB MK.2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b49", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
 # Corsair keyboards of the older protocol (experimental lighting, untested; facts from ckb-next and OpenRGB): the K55 RGB's
 # control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
 KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3d", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
-
-# Corsair K70 RGB MK.2, a keyboard of the older protocol (read only, untested; facts from ckb-next and OpenRGB): its
-# control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
-KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b49", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 
 # Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only, SCIMITAR PRO RGB read only
 # identification; USB recordings of iCUE, facts from ckb-next and OpenRGB): SCIMITAR RGB and HARPOON RGB open the whole

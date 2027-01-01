@@ -270,20 +270,25 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
-    // The G915 and G915 TKL on their USB cable: OpenRGB opens them on interface 2, usage page ff00, usage 0002, the
-    // layout of the G915 X above (issue #377); usb.ids names c33e the G915 and Solaar gives c343 to the G915 TKL. Behind
-    // their LIGHTSPEED receiver PeriHub already knows them by their features. Whether interface 2 also carries typing is
-    // **unconfirmed**, so they are only read and kept closed on Linux until a descriptor shows it.
+    // The G915 on its USB cable (046d:c33e): Linux report descriptors confirm interface 2 carries only HID++
+    // (ff00/0001 report id 10, 6B; ff00/0002 report id 11, 19B), with no typing collection. It reports HID++ 4.2 and
+    // the same lighting and G-key features as behind its LIGHTSPEED receiver (0x8010, 0x8020, 0x8030, 0x8040, 0x8071
+    // v0, 0x8081 v2, 0x8100, 0x4540; G1–G5 are 180–184). Verified on Linux with the patched PeriHub binary (connects
+    // on interface 2, reads features as experimental, and acquires G keys) and direct HID++ probes for G/M/MR diversion,
+    // 0x8100 host mode, 0x8071 claim/release/POWER_FULL/zone fixed (RAM), and 0x8081 per-key writes (func 6 and 7).
     DirectModel {
         product_id: 0xC33E,
         name: "G915",
         kind: DirectKind::Keyboard,
         interface: 2,
         connection: "USB cable",
-        typing: true,
+        typing: false,
         bluetooth: false,
-        drive: false,
+        drive: true,
     },
+    // The G915 TKL (046d:c343) on its USB cable: OpenRGB opens it on interface 2, usage page ff00, usage 0002, as on
+    // the G915 and G915 X above; Solaar gives c343 to the G915 TKL. Whether interface 2 also carries typing is
+    // **unconfirmed**, so it stays read-only and closed on Linux until a descriptor shows it.
     DirectModel {
         product_id: 0xC343,
         name: "G915 TKL",
@@ -313,7 +318,7 @@ pub const DIRECT: &[DirectModel] = &[
 /// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
 /// collections share interface 1, and so one hidraw node, with a keyboard collection that carries what is typed.
 /// On Linux they are listed here as closed devices (nothing is read, the node is never opened), so that the
-/// sidebar shows them and says why; elsewhere the driver opens them.
+/// list of devices shows them and says why; elsewhere the driver opens them.
 const CLOSED_ON_LINUX: &[DirectModel] = &[
     // Issue #40: interface 0 and 1 both have a keyboard collection; interface 1 also has the consumer keys and the
     // HID++ collections ff43/0602 and ff43/0604.
@@ -995,7 +1000,7 @@ mod tests {
         // does not open it, it is listed as a closed device.
         assert_eq!(find(0xC339).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
         assert_eq!(find(0xC336).is_some(), cfg!(target_os = "linux"));
-        // Every one of them is a model of a driver that is not opened on Linux, or the sidebar would show it twice.
+        // Every one of them is a model of a driver that is not opened on Linux, or the list of devices would show it twice.
         for m in CLOSED_ON_LINUX {
             let model = crate::peripheral::find(LOGITECH, m.product_id).expect("has a driver");
             assert!(!crate::peripheral::opened_on_linux(model), "{}", m.name);
@@ -1012,6 +1017,9 @@ mod tests {
         // Issue #377: Linux descriptor confirms G915 X interface 2 carries only HID++ (ff00), no typing.
         let g915x = find(0xC359).unwrap();
         assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, true));
+        // Linux descriptor confirms wired G915 (046d:c33e) interface 2 carries only HID++ (ff00), no typing.
+        let g915 = find(0xC33E).unwrap();
+        assert_eq!((g915.interface, g915.typing, g915.bluetooth, g915.drive), (2, false, false, true));
         // Issue #374: the G910 has the K/DA's driver now, and is closed on Linux as it is.
         assert_eq!(find(0xC335).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
     }
@@ -1065,7 +1073,7 @@ mod tests {
     #[test]
     fn only_the_g815_g515_and_g915_x_are_driven_every_other_direct_device_is_only_read() {
         let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
-        assert_eq!(driven, ["G815", "G515 LS TKL", "G515 LS TKL", "G515 TKL", "G915 X"]);
+        assert_eq!(driven, ["G815", "G515 LS TKL", "G515 LS TKL", "G515 TKL", "G915 X", "G915"]);
         // Of the devices over Bluetooth, only the G515 (issue #504).
         let over_bluetooth: Vec<u16> = DIRECT.iter().filter(|m| m.drive && m.bluetooth).map(|m| m.product_id).collect();
         assert_eq!(over_bluetooth, [0xB390]);
@@ -1497,6 +1505,139 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn g915_on_cable_opens_interface_2_without_typing_and_supports_gkeys() {
+        let model = find(0xC33E).expect("G915 is registered");
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
+            ("G915", DirectKind::Keyboard, 2, false, false, true)
+        );
+        let iface2_hex = "0600ff0901a101851095067508150026ff000901810009019100c00600ff0902a101851195137508150026ff000902810009029100c0";
+        let iface2_bytes =
+            (0..iface2_hex.len()).step_by(2).map(|i| u8::from_str_radix(&iface2_hex[i..i + 2], 16).unwrap()).collect();
+        let line = &descriptor_lines(&[(2, iface2_bytes)])[0];
+        assert!(line.starts_with("interface 2: ff00/0001, ff00/0002; hex "), "{line}");
+        assert!(!model.carries_typing(true, false));
+
+        const G915_FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::RGB_EFFECTS,
+            feature::PER_KEY_LIGHTING_V2,
+            feature::KEYBOARD_LAYOUT,
+            feature::GKEY,
+            feature::MKEYS,
+            feature::MR,
+            feature::BRIGHTNESS_CONTROL,
+            feature::ONBOARD_PROFILES,
+        ];
+        let fake = FakeDevice::new(|request| {
+            if request[0] != REPORT_LONG || request[1] != WIRED_INDEX {
+                return Vec::new();
+            }
+            let (index, function, p0, p1, p2) =
+                (request[2] as usize, request[3] >> 4, request[4], request[5], request[6]);
+            let payload: Vec<u8> = match (G915_FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 2, p2],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([p0, p1]);
+                    vec![G915_FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![G915_FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let id = G915_FEATURES[p0 as usize];
+                    let ver = match id {
+                        feature::FEATURE_SET => 1,
+                        feature::DEVICE_INFO => 4,
+                        feature::PER_KEY_LIGHTING_V2 => 2,
+                        _ => 0,
+                    };
+                    let [high, low] = id.to_be_bytes();
+                    vec![high, low, 0, ver]
+                }
+                (Some(feature::DEVICE_INFO), 0) => {
+                    vec![0x05, 0x11, 0x22, 0x33, 0x44, 0x00, 0x0E, 0xB3, 0x54, 0x40, 0x7C, 0xC3, 0x3E, 0x02]
+                }
+                (Some(feature::DEVICE_INFO), 1) if p0 == 0 => vec![1, b'B', b'O', b'T', 0x77, 0x03, 0x00, 0x41],
+                (Some(feature::DEVICE_INFO), 1) if p0 == 2 => vec![0, b'M', b'P', b'K', 0x09, 0x04, 0x00, 0x42],
+                (Some(feature::DEVICE_INFO), 1) => vec![8],
+                (Some(feature::DEVICE_NAME), 0) => vec![42],
+                (Some(feature::DEVICE_NAME), 1) => {
+                    let name = b"G915 WIRELESS RGB MECHANICAL GAMING KEYBOARD";
+                    name.get(p0 as usize..).unwrap_or(&[]).iter().take(16).copied().collect()
+                }
+                (Some(feature::DEVICE_NAME), 2) => vec![0],
+                (Some(feature::BRIGHTNESS_CONTROL), 0) => vec![0x00, 0x64, 0x05, 0x03],
+                (Some(feature::RGB_EFFECTS), 0) => match (p0, p1, p2) {
+                    (0xFF, 0xFF, 0x00) => vec![0xFF, 0x00, 0x02, 0x00, 0x02, 0x00, 0x04],
+                    (0x00, 0xFF, 0x00) => vec![0x00, 0x00, 0x00, 0x02, 0x04],
+                    (0x00, 0x00, 0x00) => vec![0x00, 0x00, 0x00, 0x00],
+                    (0x00, 0x01, 0x00) => vec![0x00, 0x01, 0x00, 0x01],
+                    (0x00, 0x02, 0x00) => vec![0x00, 0x02, 0x00, 0x03, 0xC0, 0x05, 0x03, 0xE0],
+                    (0x00, 0x03, 0x00) => vec![0x00, 0x03, 0x00, 0x0A, 0xC0, 0x01, 0x1E, 0x0B],
+                    (0x01, 0xFF, 0x00) => vec![0x01, 0x00, 0x00, 0x01, 0x07],
+                    (0x01, 0x00, 0x00) => vec![0x01, 0x00, 0x00, 0x00],
+                    (0x01, 0x01, 0x00) => vec![0x01, 0x01, 0x00, 0x01],
+                    (0x01, 0x02, 0x00) => vec![0x01, 0x02, 0x00, 0x0A, 0xC0, 0x01, 0x1E, 0x0B],
+                    (0x01, 0x03, 0x00) => vec![0x01, 0x03, 0x00, 0x03, 0xC0, 0x05, 0x03, 0xE0],
+                    (0x01, 0x04, 0x00) => vec![0x01, 0x04, 0x00, 0x04, 0xDC, 0xE1, 0x00, 0x1E],
+                    (0x01, 0x05, 0x00) => vec![0x01, 0x05, 0x00, 0x0B, 0x00, 0x00, 0x00, 0x32],
+                    (0x01, 0x06, 0x00) => vec![0x01, 0x06, 0x00, 0x0C, 0x00, 0x1B, 0x02, 0x34],
+                    _ => return Vec::new(),
+                },
+                (Some(feature::RGB_EFFECTS), 3) => {
+                    return vec![
+                        [&[REPORT_LONG, WIRED_INDEX, 0xFF, request[2], request[3], 0x02][..], &[0; 14]].concat(),
+                    ];
+                }
+                (Some(feature::RGB_EFFECTS), 7) if p0 == 0 => vec![0x00, 0x00, 0x00, 0x00, 0x3C, 0x01, 0x2C],
+                (Some(feature::PER_KEY_LIGHTING_V2), 0) => match (p0, p1) {
+                    (0x00, 0x00) => {
+                        vec![
+                            0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                            0xFF,
+                        ]
+                    }
+                    (0x00, 0x01) => {
+                        vec![
+                            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7A, 0x00, 0x00, 0xF0, 0x01, 0x00, 0x00, 0x04,
+                            0x00,
+                        ]
+                    }
+                    (0x00, 0x02) => vec![0x00, 0x02],
+                    _ => return Vec::new(),
+                },
+                (Some(feature::KEYBOARD_LAYOUT), 0) => vec![0x01],
+                (Some(feature::GKEY), 0) => vec![0x05],
+                (Some(feature::MKEYS), 0) => vec![0x03],
+                (Some(feature::ONBOARD_PROFILES), 0) => {
+                    vec![0x01, 0x04, 0x01, 0x03, 0x03, 0x08, 0x10, 0x00, 0xFF, 0x36, 0x04]
+                }
+                _ => {
+                    return vec![
+                        [&[REPORT_LONG, WIRED_INDEX, 0xFF, request[2], request[3], 0x07][..], &[0; 14]].concat(),
+                    ];
+                }
+            };
+            vec![reply(request, &payload)]
+        });
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff00, usage 0002", false, &mut answers).unwrap();
+        assert_eq!(index, 0xFF);
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = !model.drive;
+        assert_eq!(device.kind, Some(0));
+        assert_eq!(device.protocol, "4.2");
+        assert!(crate::logitech::gkeys_usable(&device));
+        let lighting = device.lighting.as_ref().unwrap();
+        assert_eq!(lighting.keys.len(), 122);
+        assert_eq!(lighting.layout, Some(0x01));
     }
 
     #[test]

@@ -20,14 +20,8 @@ if (query.has("settle")) {
   document.head.append(hold);
 }
 
-// ?lang=es and ?edit=3: the language, and the profile to open on the mouse page.
+// ?lang=es: the language.
 await loadLanguage((query.get("lang") ?? "en") as Parameters<typeof loadLanguage>[0]);
-if (query.get("edit")) {
-  const timer = setInterval(() => {
-    const cards = document.querySelectorAll<HTMLElement>(".profile");
-    if (cards.length) (cards[Number(query.get("edit")) - 1]?.click(), clearInterval(timer));
-  }, 50);
-}
 
 mount(App, { target: document.getElementById("app")! });
 
@@ -39,7 +33,7 @@ if (query.has("side")) {
   }, 100);
 }
 
-// ?open=community: click the sidebar entry once the page is up, to show its panel in a screenshot.
+// ?open=community: click the bar's entry once the page is up, to show its panel in a screenshot.
 if (query.get("open") === "community") {
   const timer = setInterval(() => {
     const b = [...document.querySelectorAll("nav button")].find((x) => x.textContent?.trim() === "Community") as HTMLElement | undefined;
