@@ -69,6 +69,11 @@ pub trait Driver: Send {
     /// Stores the settings in the device's memory, on devices that can.
     fn save(&mut self, io: &mut Io) -> Result<()>;
     fn can_save(&self) -> bool;
+    /// `can_save` covers only a separate memory-only setting (such as a keyboard's startup effect), not DPI,
+    /// brightness or polling rate.
+    fn save_partial(&self) -> bool {
+        false
+    }
     /// Every change stays in the device's memory by itself (no separate save).
     fn changes_stay(&self) -> bool {
         false
@@ -300,6 +305,7 @@ impl PeripheralTask {
             sent: Vec::new(),
             editable: false,
             can_save: driver.can_save(),
+            save_partial: driver.save_partial(),
             changes_stay: driver.changes_stay(),
             problem: None,
             pending_undo: false,

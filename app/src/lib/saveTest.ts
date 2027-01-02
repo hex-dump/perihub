@@ -374,7 +374,8 @@ function peripheralPlan(info: PeripheralInfo): PlanResult {
   if (!info.editable || info.problem) return { none: WHY.readOnly };
   if (!info.readable) return lightingPlan(info) ?? { none: WHY.blind };
   if (info.pending_undo) return { none: WHY.pending };
-  const base = { family: "peripheral" as const, key: info.key, save: info.can_save };
+  const save = info.can_save && !info.save_partial;
+  const base = { family: "peripheral" as const, key: info.key, save };
   const plan = (change: Change, from: number, to: number, next: (v: number) => number | null): PlanResult => ({
     plan: {
       family: "peripheral",
@@ -383,7 +384,7 @@ function peripheralPlan(info: PeripheralInfo): PlanResult {
       to,
       next,
       // A change that is not saved lives in the device's RAM: unplugging it is no test of anything.
-      persists: info.can_save ? "device" : null,
+      persists: save ? "device" : null,
       undo: true,
       visual: false,
       protections: [...FAMILY_PROTECTIONS.peripheral],
@@ -502,7 +503,7 @@ export function saveTestOffers(tg: Target): { save: boolean; replug: boolean; un
     case "peripheral": {
       const i = tg.info;
       if (i.editable && !i.problem && !i.readable && LIGHTING_KEYBOARDS[i.key]) return { save: true, replug: false, undo: !!i.takes_over };
-      return i.editable && !i.problem && i.readable ? { save: true, replug: i.can_save, undo: true } : none;
+      return i.editable && !i.problem && i.readable ? { save: true, replug: i.can_save && !i.save_partial, undo: true } : none;
     }
     case "logitech": {
       const d: UnsupportedReceiverDevice = tg.device;
