@@ -165,7 +165,7 @@ what is typed. Windows only for now."#
         "logitech-pro-kda" => {
             r#"Logitech PRO K/DA and G910 Orion Spectrum (experimental; Logitech's HID++ specifications and facts from
 g810-led, OpenRGB, keyleds and Solaar): not opened on Linux. Their HID++ collections (usage page ff43) are on
-interface 1, which also carries keyboard collections (unconfirmed on the G910), and Linux has one hidraw node per
+interface 1, which also carries keyboard collections (confirmed on both by Linux descriptors), and Linux has one hidraw node per
 interface: a rule that opened them would let any program running as the user read what is typed. Windows only for now."#
         }
         "g600" => {

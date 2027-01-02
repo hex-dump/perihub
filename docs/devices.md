@@ -1054,7 +1054,9 @@ changed, and wait for the next test.
   cannot read back what plays), per-key colours, polling rate and game mode keys, pausing 2 ms after each write. If
   `0x8070` reads back saved effects, **Save to memory** stores both zones; otherwise it saves only the startup effect if
   readable. The G910 Orion Spark (`046d:c32b`) stays read-only until a report confirms its feature table. No change has
-  been tried on a real G910 yet; Linux stays closed until a descriptor confirms interface 1.
+  been tried on a real G910 yet; Linux stays closed because its interface 1 report descriptor
+  ([issue #679](https://github.com/hex-dump/perihub/issues/679)) confirms that it carries keyboard typing alongside
+  HID++, identical to the PRO K/DA.
 
 <!-- generated: table logitech-pro-kda -->
 | Keyboard | USB ID | Opened on Linux |
