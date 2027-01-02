@@ -1949,7 +1949,7 @@
       "brand": "Corsair",
       "name": "K70 RGB TKL",
       "kind": "keyboard",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/corsair-k70-rgb-tkl.html",
       "usb_ids": [
         "1b1c:1b73"
@@ -1957,6 +1957,10 @@
       "linux": {
         "kind": "interface",
         "interface": 1
+      },
+      "confirmed_by": {
+        "login": "AxelFrotscher",
+        "issue": 618
       }
     },
     {

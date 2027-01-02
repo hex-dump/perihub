@@ -358,8 +358,13 @@ Confirmed read-only observations on keyboards:
     LEDs (390 bytes), the owner reported that the Corsair logo showed the proper colour while all other keys were
     distorted: white became yellow, purple became some red and some yellow, and blue became some green; iCUE showed all
     colours properly. Normal typing, the volume wheel and media buttons kept working while experimental lighting was
-    on, and turning lighting off restored the original colours. The confirmation checkboxes were left empty, so this
-    model is not confirmed yet.
+    on, and turning lighting off restored the original colours. That report left the confirmation checkboxes empty.
+  - With the **193-LED planar fix** on resource `0x01` (test build `test/corsair-k70-tkl-618-lighting@a7976f3`,
+    2027-01-02, Tournament Switch off): all reads matched again (`1.8.25`, mode `1`, `2000 Hz`, ANSI, `193` LEDs,
+    no read errors) and the owner confirmed the model, firmware and polling rate. All colours now behaved as expected;
+    typing, the volume wheel, the media buttons and restoring the previous colours all kept working. The session
+    lighting save test passed (`write_roundtrip`, `restored`, and `undo_restored`). This confirms `1b73` on Windows
+    (issue 618).
 
 ### Keyboards on resource `0x22`
 
@@ -447,9 +452,10 @@ zeroed. That matches every symptom in issue 618:
 - LEDs `67..128` read green from `260..321` (the sent blue plane) and blue from `453..514` (zeros): white becomes
   yellow `(FF,FF,00)`, purple becomes yellow `(FF,FF,00)`, and blue becomes green `(00,FF,00)`.
 
-PeriHub keeps `1b73` on resource `0x01` (already proven not to hang and to keep typing, the volume wheel and media
-buttons working on issue 618) and changes its planar LED count from `130` to `193` (579 bytes in one 1024-byte
-packet). `1bb9` (K70 RGB TKL CS) stays at `130` until `1b73` is confirmed on real hardware.
+PeriHub keeps `1b73` on resource `0x01` with **193** planar LEDs (`579` bytes in one 1024-byte packet), confirmed on
+real hardware on Windows in issue 618 (test build `test/corsair-k70-tkl-618-lighting@a7976f3`: all colours matched,
+typing, volume wheel, media buttons, restore and save-test undo passed). `1bb9` (K70 RGB TKL CS) stays at `130` for
+now.
 
 PeriHub writes resource `0x22` on: `1bc0`, `2b14`.
 
