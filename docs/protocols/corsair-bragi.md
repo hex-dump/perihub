@@ -8,7 +8,8 @@ Sources studied (read only, for the protocol facts):
 
 - [ckb-next](https://github.com/ckb-next/ckb-next) (GPL-2.0, commit e22eaf2): the Bragi constants, how replies
   are checked, how lighting, DPI (`0x21`/`0x22`) and polling rate (`0x01`, values `1`–`7`) are written,
-  maximum DPI of the mice it supports, and LED counts of the devices it supports.
+  maximum DPI of the mice it supports, LED counts of the devices it supports, and issue 745 (K70 RGB TKL `1b73`
+  planar lighting on resource `0x01` requiring 193 LEDs, with the logo at LED index 1).
 - [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0, commit 4bf0a06): the HID interface the
   mice use, the keep-alive, LED counts of newer mice, per-model DPI properties (`0x20` vs `0x21`/`0x22`),
   DPI min/max ranges, polling rate codes (`1`–`7`) and USB disconnect behaviour, Slipstream and dedicated
@@ -284,7 +285,8 @@ On their USB cable, HID interface 1 (OpenLinkHub). Packets are larger on many ke
 256, 512 or 1024 bytes (OpenLinkHub; ckb-next agrees on 1024 for the K100, K65 RGB MINI, K70 PRO
 and K70 RGB TKL). Where the two sources give different LED counts PeriHub uses OpenLinkHub's,
 the more recent one, except where a page section below says otherwise. PeriHub only shows one colour
-on every key, so a count that is a little too small leaves a few keys unlit. A count that is too large
+on every key, so on interleaved `0x22` a count that is a little too small leaves a few keys unlit (on
+planar `0x01`, a count that is too small shifts the red, green and blue planes: see K70 RGB TKL below). A count that is too large
 is not harmless: it can make the keyboard refuse the write, which turns the lighting off, or stop the
 whole keyboard (reported for a K70 MAX and a K70 PRO TKL, see "Keyboards on resource `0x22`").
 
@@ -329,7 +331,7 @@ the keyboard back without any key or click.
 | K70 PRO MINI WIRELESS | `1bb6` | 1024 | 130 | OpenLinkHub |
 | K70 PRO MINI WIRELESS | `1bd3` | 1024 | 130 | OpenRGB (name and id only); the white one, packet and LEDs as `1bb6`, not checked |
 | K70 PRO TKL | `2b14` | 256 | 125 | OpenRGB-K70-PRO-TKL (OpenLinkHub: 139, and 131 in its data length); see below |
-| K70 RGB TKL | `1b73` | 1024 | 130 | OpenLinkHub (ckb-next: 193) |
+| K70 RGB TKL | `1b73` | 1024 | 193 | ckb-next (`0x01` planar stride, issue 745; OpenLinkHub: 130 channels / 389 bytes on `0x22`) |
 | K70 RGB TKL CS | `1bb9` | 1024 | 130 | OpenLinkHub (ckb-next: 193) |
 | K95 RGB PLATINUM XT | `1b89` | 64 | 156 | both |
 | K100 RGB | `1b7c` | 1024 | 194 | OpenLinkHub (ckb-next: 193) |
@@ -352,8 +354,12 @@ Confirmed read-only observations on keyboards:
     `2000 Hz` (`0x05`), physical layout `1` (ANSI), no read errors. The session write log recorded 34 writes (0
     refused), ending with 20-second `keep-alive` writes (`09:55:17` to `09:58:17`), `close lighting` (`09:58:19`),
     and `set mode` (`09:58:20`), all 1024 bytes `ok`; these writes are sent only while experimental lighting is turned
-    on (the cumulative log persists after turning it off). Whether the keys actually changed colour on resource `0x01`
-    was not stated in the report, and the confirmation checkboxes were left empty, so this model is not confirmed yet.
+    on (the cumulative log persists after turning it off). With experimental lighting on resource `0x01` and 130 planar
+    LEDs (390 bytes), the owner reported that the Corsair logo showed the proper colour while all other keys were
+    distorted: white became yellow, purple became some red and some yellow, and blue became some green; iCUE showed all
+    colours properly. Normal typing, the volume wheel and media buttons kept working while experimental lighting was
+    on, and turning lighting off restored the original colours. The confirmation checkboxes were left empty, so this
+    model is not confirmed yet.
 
 ### Keyboards on resource `0x22`
 
@@ -412,14 +418,48 @@ comment (issue 508, 2026-12-26), the tester confirmed that normal typing continu
 active and that the lighting stayed on for more than a minute after confirmation. It remains experimental because the
 volume knob and the two buttons beside it stop responding in software mode (`0x03` = 2).
 
+**K70 RGB TKL (`1b73`) on resource `0x01`.** In issue 618 (firmware 1.8.25, ANSI, USB cable, 1024-byte packets,
+Tournament Switch off), PeriHub 0.21.0 opened resource `0x01` and sent 130 planar LEDs (`3 × 130 = 390` bytes,
+zero-padded in one 1024-byte packet). The Corsair logo showed the right colour while every other key shifted: white
+became yellow, purple became some red and some yellow, and blue became some green.
+
+The three public sources explain this directly:
+
+- **ckb-next** (`e22eaf2`, `src/daemon/led_bragi.c`, `src/daemon/keymap_patch.c`, issue 745): drives `1b73` (and
+  `1bb9`) on resource `0x01` with **193** planar LEDs (`3 × 193 = 579` bytes: red `0..192`, green `193..385`, blue
+  `386..578`). In ckb-next issue 745, a wrong (too small) LED count produced the same yellow/red/black distortion on
+  white, and raising it to 193 fixed all keys and the logo (which ckb-next maps to LED index 1).
+- **OpenLinkHub** (`4bf0a06`, `src/devices/k70rgbtklcs/k70rgbtklcs.go`, `database/keyboard/k70rgbtklcs.json`): opens
+  resource `0x22` (not `0x01`) with interleaved `12 00` data (`colorPacketLength = 389`, `LEDChannels = 130`). Its
+  layout places `LOGO` at byte offsets `3` and `9` (LEDs `1` and `3`), key `A` at offset `12` (LED `4`), and the
+  highest mapped key at offset `384` (LED `128`).
+- **OpenRGB** (`68d357c`, `CorsairPeripheralV2Devices.cpp`, `CorsairPeripheralV2Controller.cpp`): probes resource
+  `0x22` first (with 65-byte reports) and falls back to `0x01` if refused; its `corsair_K70_TKL_cs_layout` also maps
+  Logo L to LED `1`, Logo R to LED `3`, `A` to LED `4`, and the highest mapped key (`Profile`) to LED `128`.
+
+Sending 390 bytes (`130` planar LEDs) to a keyboard whose `0x01` planar stride is **193** leaves bytes `390..578`
+zeroed. That matches every symptom in issue 618:
+
+- LEDs `1` and `3` (Logo L and Logo R) read blue from bytes `387` and `389`, so the logo gets all three channels and
+  shows the exact colour.
+- LEDs `4..66` read green from `197..259` (the sent green plane) and blue from `390..452` (zeros): white `(FF,FF,FF)`
+  becomes yellow `(FF,FF,00)`, purple `(FF,00,FF)` becomes red `(FF,00,00)`, and blue `(00,00,FF)` is off.
+- LEDs `67..128` read green from `260..321` (the sent blue plane) and blue from `453..514` (zeros): white becomes
+  yellow `(FF,FF,00)`, purple becomes yellow `(FF,FF,00)`, and blue becomes green `(00,FF,00)`.
+
+PeriHub keeps `1b73` on resource `0x01` (already proven not to hang and to keep typing, the volume wheel and media
+buttons working on issue 618) and changes its planar LED count from `130` to `193` (579 bytes in one 1024-byte
+packet). `1bb9` (K70 RGB TKL CS) stays at `130` until `1b73` is confirmed on real hardware.
+
 PeriHub writes resource `0x22` on: `1bc0`, `2b14`.
 
 PeriHub only reads: `1bc7`, `1bed`. The K60 RGB PRO TKL was added from other projects' lists (issue 451) while no
 keyboard of this protocol is confirmed by a tester: its lighting stays closed until one is.
 
-The other keyboards that OpenLinkHub puts on `0x22` probably refuse `0x01` in the same way: K55 CORE
+The other keyboards that OpenLinkHub puts on `0x22` probably refuse `0x01` in the same way (except the K70 RGB TKL
+`1b73`, which accepted `0x01` in issue 618): K55 CORE
 RGB, K55 CORE TKL RGB, K65 PLUS WIRELESS, K65 PRO MINI, K65 RGB MINI, K70 CORE RGB, K70 CORE TKL,
-K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 RGB TKL, K70 RGB TKL CS,
+K70 CORE TKL WIRELESS, K70 PRO, K70 PRO MINI WIRELESS, K70 RGB TKL CS,
 K100 RGB (OpenRGB: it accepts both resources, and shows only what is written to `0x22`), K100 AIR
 WIRELESS and MAKR 75. PeriHub still opens `0x01` on them, and gives the keyboard back when it is
 refused. They are not changed yet, for two reasons. No keyboard on `0x22` is confirmed with PeriHub so far, and the K70 PRO
@@ -432,7 +472,7 @@ own data length does not match the LED count of the table above on these:
 | K55 CORE TKL RGB | 8 | 9 |
 | K65 RGB MINI | 124 | 123 (ckb-next: 123) |
 | K70 PRO MINI WIRELESS | 130 | 123 |
-| K70 RGB TKL, K70 RGB TKL CS | 130 | 129 (ckb-next: 193) |
+| K70 RGB TKL CS | 130 | 129 (ckb-next: 193 on `0x01`) |
 | K100 RGB | 194 | 193 (ckb-next: 193) |
 | MAKR 75 | 137 | 146 |
 

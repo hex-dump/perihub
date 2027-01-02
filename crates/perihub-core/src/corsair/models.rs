@@ -212,7 +212,9 @@ pub const MODELS: &[CorsairModel] = &[
     keyboard(0x1BD3, "K70 PRO MINI WIRELESS", 1024, 130),
     // 131 LEDs and more hung a real one: see the page before raising this count.
     interleaved(0x2B14, "K70 PRO TKL", 256, 125),
-    keyboard(0x1B73, "K70 RGB TKL", 1024, 130),
+    // Resource 0x01 planar stride is 193 LEDs (579 bytes; ckb-next issue #745 / led_bragi.c),
+    // not OpenLinkHub's 130 (which is for resource 0x22). 1bb9 stays at 130 until 1b73 is confirmed.
+    keyboard(0x1B73, "K70 RGB TKL", 1024, 193),
     keyboard(0x1BB9, "K70 RGB TKL CS", 1024, 130),
     keyboard(0x1B89, "K95 RGB PLATINUM XT", 64, 156),
     keyboard(0x1B7C, "K100 RGB", 1024, 194),
