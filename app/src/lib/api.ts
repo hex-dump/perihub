@@ -1291,6 +1291,8 @@ export interface PeripheralInfo {
   editable: boolean;
   /** The device can store its settings in its memory. */
   can_save: boolean;
+  /** `can_save` covers only a separate memory-only setting (such as a keyboard's startup effect), not DPI, brightness or polling rate. */
+  save_partial?: boolean;
   /** Every change stays in the device's memory by itself: only Save to memory is offered. */
   changes_stay: boolean;
   /** Something did not look as documented: nothing is changed on it. */

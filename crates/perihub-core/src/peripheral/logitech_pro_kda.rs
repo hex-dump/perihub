@@ -1532,6 +1532,10 @@ impl Driver for ProKda {
         self.saves_effects() || self.startup_alone
     }
 
+    fn save_partial(&self) -> bool {
+        self.startup_alone
+    }
+
     fn cannot_save(&self, from: &Settings, to: &Settings) -> Option<String> {
         if !self.startup_alone {
             return None;

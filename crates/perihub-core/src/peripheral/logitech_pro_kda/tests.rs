@@ -277,7 +277,7 @@ fn everything_is_read_as_documented_with_reads_only() {
     let info = &task.info;
     assert_eq!((info.brand.as_str(), info.model.as_str()), ("Logitech", "PRO K/DA"));
     assert_eq!(info.problem, None, "{:?}", info.details);
-    assert!(info.editable && info.readable && info.can_save);
+    assert!(info.editable && info.readable && info.can_save && !info.save_partial);
     assert_eq!(info.firmware.as_deref(), Some("U1 13.04.0019, BOT 14.00.c4b1"));
     let settings = &info.settings;
     assert_eq!(settings.polling_hz, Some(1000));
@@ -1062,7 +1062,7 @@ fn g910_reads_issue_374_layout_and_never_touches_dfu_or_non_rgb_blocks() {
     let info = &task.info;
     assert_eq!((info.brand.as_str(), info.model.as_str()), ("Logitech", "G910 Orion Spectrum"));
     assert_eq!(info.problem, None);
-    assert!(info.editable && info.readable && info.can_save);
+    assert!(info.editable && info.readable && info.can_save && !info.save_partial);
     assert_eq!(info.firmware.as_deref(), Some("U1 06.02.0007, BOT 14.00.0007"));
     assert_eq!(info.settings.polling_hz, Some(1000));
     assert_eq!(info.limits.polling_hz, [1000, 500, 250, 125]);
@@ -1125,7 +1125,7 @@ fn g910_saves_only_startup_when_saved_zone_effects_fail() {
     s.lock().unwrap().fail_saved = true;
     let mut task = g910_start(&s, "startup-alone", true);
     let info = task.info.clone();
-    assert!(info.editable && info.can_save);
+    assert!(info.editable && info.can_save && info.save_partial);
     assert!(detail(&info, "Save to memory").unwrap().contains("saves only the startup effect"));
     // Saving a zone effect alongside or alone is refused by cannot_save.
     let mut bad = info.settings.clone();
@@ -1175,4 +1175,31 @@ fn g910_is_closed_on_linux_and_sends_very_long_reports_on_second_collection() {
     task.change(&wanted, false, None).unwrap();
     assert!(main.sent().iter().all(|r| r[0] == LONG));
     assert!(second.sent().iter().all(|r| r[0] == VERY_LONG) && second.sent().len() == 3);
+}
+
+/// The test report of issue #660 (`fixtures/transcripts/logitech-g910-orion-spectrum.json`): real-hardware
+/// 0x8070 reports nv_caps=0001 and ext_caps=0000, so only the startup effect can be saved (`save_partial` is true).
+#[test]
+fn the_g910_of_issue_660_reads_startup_alone_and_marks_save_partial() {
+    let path = format!("{}/tests/fixtures/transcripts/logitech-g910-orion-spectrum.json", env!("CARGO_MANIFEST_DIR"));
+    let transcript = crate::replay::Transcript::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (read, _) = crate::replay::tests::replay(&transcript, "g910-issue-660");
+    assert_eq!(read["problem"], serde_json::Value::Null);
+    assert_eq!(read["model"], "G910 Orion Spectrum");
+    assert_eq!(read["firmware"], "U1 06.02.0007, BOT 14.00.0007");
+    assert_eq!(
+        (&read["editable"], &read["readable"], &read["can_save"], &read["save_partial"]),
+        (&true.into(), &true.into(), &true.into(), &true.into())
+    );
+    assert_eq!(read["settings"]["polling_hz"], 1000);
+    assert_eq!(read["limits"]["polling_hz"], serde_json::json!([1000, 500, 250, 125]));
+    assert_eq!(read["settings"]["options"][STARTUP_ID], 1);
+    assert_eq!(read["settings"]["leds"], serde_json::json!([]));
+    assert_eq!(read["layout"]["physical"], "ansi");
+    let blind: Vec<&str> = read["blind"].as_array().unwrap().iter().map(|b| b["id"].as_str().unwrap()).collect();
+    assert_eq!(blind, ["keys-color", "keys-effect", "logo-color", "logo-effect", GAME_OFF, GAME_ON, GAME_RESET]);
+    let detail = |label: &str| {
+        read["details"].as_array().unwrap().iter().find(|d| d[0] == label).map(|d| d[1].as_str().unwrap().to_string())
+    };
+    assert!(detail("Save to memory").is_some_and(|d| d.contains("saves only the startup effect")));
 }

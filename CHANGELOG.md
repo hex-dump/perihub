@@ -12,6 +12,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 
 ### Fixed
 - **Razer mismatched response message** ([#661](https://github.com/hex-dump/perihub/issues/661)): when a Razer mouse or keyboard returns a valid `OK` answer (matching XOR checksum) for a different command than the one PeriHub sent (for example, `0f 03` custom lighting frames interleaved while another app streams RGB to the BlackWidow V3 TKL), the error now notes that another program (such as Razer Synapse or RGB software) may be using the device while keeping the raw header bytes for diagnostics.
+- **Test my device: RAM-only save test on keyboards that can only save the startup effect** ([#660](https://github.com/hex-dump/perihub/issues/660)): when a peripheral sets `can_save` only for its startup effect (such as the Logitech G910 Orion Spectrum, which reports `0x8070` `nv_caps = 0001`, `ext_caps = 0000`), the wizard now marks `save_partial` and tests polling rate in RAM (`save: false`) instead of attempting a memory save that `cannot_save` refuses.
 
 ## 0.21.0 — 2027-01-01
 

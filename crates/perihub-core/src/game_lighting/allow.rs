@@ -350,6 +350,7 @@ mod tests {
             changes_stay: false,
             editable: true,
             can_save: false,
+            save_partial: false,
             problem: None,
             pending_undo: false,
             raw: Vec::new(),
