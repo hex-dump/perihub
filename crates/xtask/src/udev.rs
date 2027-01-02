@@ -106,10 +106,11 @@ dongles can also pair a Razer keyboard. Only the interface named above is opened
         }
         "razer-keyboard" => {
             r#"Razer keyboards and keypads (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's
-interface 3 (holds only the media keys, issue #24) and the Tartarus V2's interface 2 (mouse/scroll-wheel collection
-and 90-byte feature report, no typed keys, issue #347). PeriHub also reads each keyboard node's report descriptor and
-does not open one that carries typed keys. The receiver (02ba) belongs to the V4 Mini alone. The other Razer
-keyboards are left out on Linux for now: on most of them the interface OpenRazer sends to also carries typed keys."#
+interface 3 (holds only the media keys, issue #24) and the Tartarus V2 and Tartarus Pro's interface 2
+(mouse/scroll-wheel collection and 90-byte feature report, no typed keys, issues #347 and #663). PeriHub also reads
+each keyboard node's report descriptor and does not open one that carries typed keys. The receiver (02ba) belongs to
+the V4 Mini alone. The other Razer keyboards are left out on Linux for now: on most of them the interface OpenRazer
+sends to also carries typed keys."#
         }
         "yjx" => {
             r#"Mice on the YJX platform (MAMBASNAKE, Rajin, K-Snake, EWEADN…; read only, untested): only interface 2,
