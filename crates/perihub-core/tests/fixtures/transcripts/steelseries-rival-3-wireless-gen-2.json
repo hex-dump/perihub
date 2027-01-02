@@ -1,0 +1,26 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1038",
+    "product_id": "1872",
+    "name": "SteelSeries Rival 3 Wireless Gen 2"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.21.0 on linux x86_64",
+  "source": "issue #590",
+  "notes": [
+    "Added with the confirmation of this device by cargo xtask confirm, from the transcript of its test report. Its `expect` holds only what the confirmation is about: add the values the tester confirmed (docs/replay.md)."
+  ],
+  "expect": {
+    "problem": null
+  },
+  "events": [
+    {"op":"write","data":"00 aa 01"},
+    {"op":"read","data":"47","len":64},
+    {"op":"mark","text":"latest reading"},
+    {"op":"write","data":"00 aa 01"},
+    {"op":"read","data":"4a","len":64}
+  ]
+}

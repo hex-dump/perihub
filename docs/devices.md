@@ -615,7 +615,7 @@ the figures of G-Helper (facts only, see the same page).
 
 ## SteelSeries mice
 
-🧪 Experimental: <!-- generated: count steelseries-mice:experimental -->32<!-- end generated --> SteelSeries mice (Rival, Sensei, Aerox, Prime, Kana, Kinzu), on their cable and
+🧪 Experimental: <!-- generated: count steelseries-mice:experimental -->31<!-- end generated --> SteelSeries mice (Rival, Sensei, Aerox, Prime, Kana, Kinzu), on their cable and
 through their own 2.4 GHz receiver. ✅ The Rival 700 / Rival 710 is supported: a user's report found and read it without errors (cable, Windows, issue #97); nobody has reported a DPI or polling rate change on it yet. One Rival 5 (cable, Windows, issue #71) was tried: its name, finding it again after unplugging, DPI, polling rate, lighting, and changes taking effect and still there after unplugging all worked; nothing else has been tried, so they stay experimental. Their commands come from
 [rivalcfg](https://github.com/flozz/rivalcfg) (WTFPL), described in
 [protocols/steelseries-mice.md](protocols/steelseries-mice.md); PeriHub sends the same bytes as
@@ -651,7 +651,7 @@ rivalcfg's own tests expect (616 reports compared).
 | Rival 310 | `1038:1720`, `1038:171e`, `1038:1736` | interface 0 | 🧪 Experimental | 3 |
 | Rival 3 Gen 2 | `1038:1870` | interface 3 | 🧪 Experimental | 7 |
 | Rival 3 Wireless | `1038:1830` | interface 3 | 🧪 Experimental | 2, battery |
-| Rival 3 Wireless Gen 2 | `1038:1872` | interface 3 | 🧪 Experimental | 1, battery |
+| Rival 3 Wireless Gen 2 | `1038:1872` | interface 3 | ✅ Supported | 1, battery |
 | Rival 5 | `1038:183c`, `1038:183e` | interface 0 | 🧪 Experimental | 14 |
 | Rival 500 | `1038:170e` | interface 0 | 🧪 Experimental | 3 |
 | Rival 600 | `1038:1724`, `1038:172e` | interface 0 | 🧪 Experimental | 3 |

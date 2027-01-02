@@ -17190,7 +17190,7 @@
       "kind": "mouse",
       "family": "steelseries-mice",
       "page": "devices/steelseries-rival-3-wireless-gen-2.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1038:1872"
       ],
@@ -17207,9 +17207,16 @@
             "interface": 3,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "achimd1",
+            "issue": 590,
+            "confirmed_ids": [
+              "1038:1872"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
