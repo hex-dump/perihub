@@ -2405,4 +2405,53 @@ mod tests {
         assert!(mouse_sim.state().sent.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    #[test]
+    fn k70_rgb_tkl_writes_193_led_planar_frame_on_resource_0x01() {
+        let dir = temp_backups("k70-tkl-planar-193");
+        let sim = SimMouse::new(SimState { mode: MODE_HARDWARE, ..Default::default() });
+        let model = models::find(0x1B73).unwrap(); // K70 RGB TKL
+        let mut task = CorsairTask::open_core(
+            BragiDevice::new(sim.clone(), model.packet),
+            model,
+            None,
+            dir.clone(),
+            None,
+            no_programs,
+            false,
+        )
+        .unwrap();
+        assert_eq!(task.info.leds, 193);
+        sim.state().sent.clear();
+
+        let purple = Rgb { r: 0xFF, g: 0x00, b: 0xFF };
+        task.set_lighting(purple).unwrap();
+
+        let sent = sim.state().sent.clone();
+        // SimMouse strips report id 0: marker 0x08 at [0], command at [1].
+        let opens: Vec<&Vec<u8>> = sent.iter().filter(|p| p[1] == 0x0D).collect();
+        assert_eq!(opens.len(), 1);
+        assert_eq!(&opens[0][..5], &[0x08, 0x0D, 0x00, 0x01, 0x00], "must open handle 0 on resource 0x01");
+
+        let writes: Vec<&Vec<u8>> = sent.iter().filter(|p| p[1] == 0x06).collect();
+        assert_eq!(writes.len(), 1, "579 bytes must fit in one 1024-byte packet");
+        assert_eq!(writes[0].len(), 1024);
+        let payload_len = u32::from_le_bytes([writes[0][3], writes[0][4], writes[0][5], writes[0][6]]);
+        assert_eq!(payload_len, 3 * 193);
+
+        // Data starts at index 7 (7-byte Bragi write header).
+        let data = &writes[0][7..7 + 3 * 193];
+        assert!(data[..193].iter().all(|&b| b == 0xFF), "red plane");
+        assert!(data[193..386].iter().all(|&b| b == 0x00), "green plane");
+        assert!(data[386..579].iter().all(|&b| b == 0xFF), "blue plane");
+
+        // Logo (LEDs 1 and 3) and regular keys (LEDs 4..=128) all read (255, 0, 255) under stride 193.
+        for led in [1usize, 3, 4, 66, 67, 128] {
+            assert_eq!((data[led], data[193 + led], data[386 + led]), (0xFF, 0x00, 0xFF), "led {led}");
+        }
+
+        // Prevent Drop from sending extra packets after the assertions finish.
+        task.closed = true;
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
