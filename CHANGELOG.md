@@ -7,6 +7,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ## Unreleased
 
 ### New devices
+- SteelSeries Rival 3 Wireless Gen 2 confirmed on real hardware by a tester ([#590](https://github.com/hex-dump/perihub/issues/590)): now supported.
 - Razer DeathAdder V2 confirmed on real hardware by a tester ([#627](https://github.com/hex-dump/perihub/issues/627)): now supported.
 
 ## 0.21.0 — 2027-01-01

@@ -18,16 +18,18 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/hex-dump/perihub/releases/download/v0.21.0/PeriHub_0.21.0_x64-setup.exe">Windows installer</a></b> · <a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> · <a href="#linux">Linux packages</a><br>
-  <a href="https://perihub.eu/#devices">Check your model</a> · <a href="#help-test-your-device">Request support or send a test</a>
+  <b><a href="https://github.com/hex-dump/perihub/releases/download/v0.21.0/PeriHub_0.21.0_x64-setup.exe">Windows installer</a></b> · <a href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_readme">Microsoft Store</a> · <a href="#linux">Linux packages</a><br>
+  <a href="https://perihub.eu/devices.html">Check your model</a> · <a href="#help-test-your-device">Request support or send a test</a>
 </p>
 
 ![PeriHub: the lit keyboard of a SteelSeries Apex 3 TKL, and in front of it the profiles and DPI levels of a Logitech G502 HERO](https://raw.githubusercontent.com/hex-dump/perihub/assets/screenshots/hero.png)
 
-PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros of gaming mice and keyboards in one window, whatever the brand, and can switch profiles when a game comes into focus. It is for people who would rather not run a separate app from each maker, and for people who moved to Linux, where those apps do not exist.
+**What stays when you close PeriHub?** A [Logitech G502 HERO](https://perihub.eu/devices.html#model-logitech-g502-hero) keeps its saved DPI profile. On a [SteelSeries Apex 3 TKL](https://perihub.eu/devices.html#model-steelseries-apex-3-tkl), static colours stay until the keyboard loses power. Animated effects need PeriHub running.
+
+Using a [G305](https://perihub.eu/devices.html#model-logitech-g305)? [See the DPI test before and after reconnecting](https://perihub.eu/guides.html#g305).
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->415<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->25<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->415<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->26<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
@@ -67,7 +69,7 @@ PeriHub sets the lighting, DPI, polling rate, buttons, key remapping and macros 
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->415<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/#devices)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->415<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->284<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/devices.html)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -140,7 +142,7 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 | <!-- generated: count Corsair:mouse:experimental -->24<!-- end generated --> **Corsair mice** and <!-- generated: count Corsair:keyboard:experimental -->24<!-- end generated --> **Corsair keyboards** (KATAR, M65, M75, DARK CORE, K55, K70, K100…) | 🧪 Read, and one colour of lighting for the session, at your own risk; newer Bragi mice also offer experimental DPI (except models where sources disagree) and USB-cable polling rate changes. |
 | <!-- generated: count razer:experimental -->96<!-- end generated --> **Razer mice** (DeathAdder, Viper, Basilisk, Naga, Orochi…) on their USB cable, and experimental receiver variants of the Viper V3 Pro and Pro SE, DeathAdder V3 Pro and DeathAdder V3 HyperSpeed | 🧪 Read, with the battery on the <!-- generated: count razer:battery -->51<!-- end generated --> that have one; DPI, polling rate (up to 8000 Hz on those that go that high) and the brightness of the lights can be saved at your own risk, and on <!-- generated: count colour -->38<!-- end generated --> of them one colour can be sent without saving it |
 | <!-- generated: count razer-keyboard -->70<!-- end generated --> **Razer keyboards** (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker…) | 👁 Firmware, layout, backlight brightness, game mode and battery. 🧪 BlackWidow V3 and V4 families, Huntsman, Ornata V3, Cynosa V2 (<!-- generated: count razer-keyboard:experimental -->42<!-- end generated --> models, facts from OpenRazer): also change the brightness, the game mode, the macro light, the lighting effects and one colour. On Linux only the V4 Mini HyperSpeed for now, the others on Windows |
-| <!-- generated: count steelseries-mice:experimental -->32<!-- end generated --> more **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu) | 🧪 They cannot report their settings: DPI, polling rate, colours and effects are sent one at a time, never saved to the mouse |
+| <!-- generated: count steelseries-mice:experimental -->31<!-- end generated --> more **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu) | 🧪 They cannot report their settings: DPI, polling rate, colours and effects are sent one at a time, never saved to the mouse |
 | <!-- generated: count steelseries-apex:experimental -->4<!-- end generated --> **SteelSeries Apex 7, Apex 7 TKL and Apex 5** keyboards | 🧪 Firmware and brightness read, the brightness can be changed at your own risk; one colour for the whole keyboard or for a group of keys, back to the keyboard's own lighting, and the display, sent one at a time and not saved |
 | <!-- generated: count asus -->33<!-- end generated --> **ASUS ROG and TUF mice** (Chakram, Gladius II, Keris, Spatha X, Strix Impact, TUF Gaming M3…) | 🧪 Read; DPI, polling rate, button response, angle snapping and lighting can be changed at your own risk |
 | <!-- generated: count glorious -->3<!-- end generated --> **Glorious mice** (Model O/O-, Model D, Model O Eternal) with a cable | 🧪 Read; on Linux DPI and polling rate can be saved at your own risk, on Windows read-only for now |
@@ -367,7 +369,7 @@ Get the file for your system from the [releases page](https://github.com/hex-dum
 
 ### Windows
 
-**From the Microsoft Store**: get [PeriHub](https://apps.microsoft.com/detail/9PP9VPW4F327) there. Microsoft signs it, so SmartScreen does not warn, and the Store updates it. A new version reaches the Store a few days after its release here, once Microsoft has checked it. In this version **Record the official software** is turned off, because the Store does not allow the USBPcap driver it needs: use the installer to record.
+**From the Microsoft Store**: get [PeriHub](https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_readme) there. Microsoft signs it, so SmartScreen does not warn, and the Store updates it. A new version reaches the Store a few days after its release here, once Microsoft has checked it. In this version **Record the official software** is turned off, because the Store does not allow the USBPcap driver it needs: use the installer to record.
 
 **With winget**: `winget install hex-dump.PeriHub` installs the same installer as below.
 

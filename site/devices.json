@@ -3000,7 +3000,7 @@
       "brand": "SteelSeries",
       "name": "Rival 3 Wireless Gen 2",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/steelseries-rival-3-wireless-gen-2.html",
       "usb_ids": [
         "1038:1872"
@@ -3008,6 +3008,10 @@
       "linux": {
         "kind": "interface",
         "interface": 3
+      },
+      "confirmed_by": {
+        "login": "achimd1",
+        "issue": 590
       }
     },
     {
