@@ -11,9 +11,9 @@
   "recorded_by": "PeriHub 0.20.0 on windows x86_64",
   "source": "issue #618: the test report of a Corsair K70 RGB TKL on USB (PeriHub 0.20.0 on windows x86_64)",
   "notes": [
-    "Real Corsair K70 RGB TKL (1b1c:1b73, 1024-byte Bragi packets) on USB cable, reported by PeriHub 0.20.0 on Windows.",
-    "GET mode (0x03) succeeded with value 7 (0x07), which is not defined by ckb-next (e22eaf2), OpenLinkHub (4bf0a06), or OpenRGB (master); GET firmware (0x13), polling rate (0x01), and physical layout (0x41) all returned status 0x03 with byte 3 = 0x01.",
-    "Experimental lighting was not tried in this report."
+    "Real Corsair K70 RGB TKL (1b1c:1b73, 1024-byte Bragi packets) on USB cable, reported by PeriHub 0.20.0 on Windows with the physical Tournament Switch ON (confirmed by the owner on 2027-01-02; no other RGB/monitoring program was running).",
+    "GET mode (0x03) succeeded with value 7 (0x07), while GET firmware (0x13), polling rate (0x01), and physical layout (0x41) all returned status 0x03 with byte 3 = 0x01. PeriHub keeps mode 7 connections read-only without switching mode.",
+    "Experimental lighting was not tried in this report. See corsair-k70-rgb-tkl-clean.json for the follow-up read-only report with the Tournament Switch OFF."
   ],
   "expect": {
     "dpi": null,
@@ -31,6 +31,7 @@
       "polling rate: unexpected response from the device: command 0x02 failed with status 0x03",
       "physical layout: unexpected response from the device: command 0x02 failed with status 0x03"
     ],
+    "read_only": true,
     "receiver": null
   },
   "events": [

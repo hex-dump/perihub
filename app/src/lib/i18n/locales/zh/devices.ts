@@ -62,6 +62,8 @@ export default {
   "devices.corsair.summaryTested": "PeriHub 会读取它；各项更改仍属实验性功能。",
   "devices.corsair.taking": "正在接管灯光…",
   "devices.corsair.testedBody": "PeriHub 会读取它且不会自行更改任何内容；下方显示的设置或灯光控件仍属实验性功能。如果有什么与你的{noun}不符，请发送测试报告。",
+  "devices.corsair.tournamentLighting": "物理锦标赛开关处于开启状态（模式 7）时，PeriHub 会将{noun}保持为只读。关闭该开关并重新插拔后即可试用实验性灯光。",
+  "devices.corsair.tournamentMode": "{noun}报告了模式 7，在 K70 RGB TKL 上这表示物理锦标赛开关已开启。在关闭该开关并重新插拔之前，设置将保持只读，且部分信息无法读取。",
   "devices.corsair.try": "试用实验性灯光…",
   "devices.corsair.turnOff": "关闭",
   "devices.corsair.turnOffTray": "关闭实验性灯光（托盘菜单）",

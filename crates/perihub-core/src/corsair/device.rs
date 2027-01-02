@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 
 use super::models::{CorsairModel, DpiRange, Kind};
 use super::{
-    BragiDevice, DpiProperty, DpiWrite, LightingFormat, MODE_HARDWARE, MODE_SOFTWARE, polling_code, polling_hz,
-    property,
+    BragiDevice, DpiProperty, DpiWrite, LightingFormat, MODE_HARDWARE, MODE_SOFTWARE, MODE_TOURNAMENT, polling_code,
+    polling_hz, property,
 };
 use crate::color::Rgb;
 use crate::config;
@@ -326,7 +326,14 @@ impl CorsairTask {
         } else {
             None
         };
-        let read_only = super::models::reads_only(model.product_id);
+        let tournament_mode = mode == Some(MODE_TOURNAMENT);
+        if tournament_mode {
+            log::info!(
+                "Corsair {}: operating mode 7 (physical Tournament Switch active); keeping this connection read-only",
+                model.name
+            );
+        }
+        let read_only = super::models::reads_only(model.product_id) || tournament_mode;
         let polling_hz = polling.and_then(polling_hz);
         let dpi_limits =
             if model.kind == Kind::Mouse && !read_only && dpi_property.is_some() { model.dpi } else { None };
@@ -418,6 +425,16 @@ impl CorsairTask {
             };
             self.set_pending_undo(state);
         }
+    }
+
+    fn refuse_if_tournament_mode(&self) -> Result<()> {
+        if self.info.mode == Some(MODE_TOURNAMENT) {
+            let noun = if self.info.kind == Kind::Keyboard { "keyboard" } else { "mouse" };
+            return Err(Error::Invalid(format!(
+                "the {noun}'s physical Tournament Switch appears to be on (mode 7): turn it off and reconnect to change settings"
+            )));
+        }
+        Ok(())
     }
 
     fn refuse_if_other_programs(&self) -> Result<()> {
@@ -515,6 +532,7 @@ impl CorsairTask {
         if self.info.kind != Kind::Mouse {
             return Err(Error::Invalid("DPI can only be changed on a Corsair mouse".into()));
         }
+        self.refuse_if_tournament_mode()?;
         if self.info.read_only {
             return Err(Error::Invalid(format!("PeriHub only reads the {} for now", self.info.model)));
         }
@@ -615,6 +633,7 @@ impl CorsairTask {
         if self.info.kind != Kind::Mouse {
             return Err(Error::Invalid("polling rate can only be changed on a Corsair mouse".into()));
         }
+        self.refuse_if_tournament_mode()?;
         if self.info.read_only {
             return Err(Error::Invalid(format!("PeriHub only reads the {} for now", self.info.model)));
         }
@@ -990,6 +1009,7 @@ impl CorsairTask {
     /// software mode. If anything fails the device is given back at once.
     pub fn set_lighting(&mut self, color: Rgb) -> Result<CorsairInfo> {
         crate::writes::refuse_if_read_only()?;
+        self.refuse_if_tournament_mode()?;
         if self.info.read_only {
             return Err(Error::Invalid(format!("PeriHub only reads the {} for now", self.info.model)));
         }
@@ -2341,6 +2361,48 @@ mod tests {
             assert_eq!(task.pending_undo_state, PendingUndoState::Failed);
             let _ = std::fs::remove_file(task.undo.mark_path());
         }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn mode_7_tournament_switch_keeps_connection_read_only_and_refuses_writes() {
+        let dir = temp_backups("tournament-mode-7");
+        let sim = SimMouse::new(SimState { mode: MODE_TOURNAMENT, ..Default::default() });
+        let model = models::find(0x1B73).unwrap(); // K70 RGB TKL
+        let mut task = CorsairTask::open_core(
+            BragiDevice::new(sim.clone(), model.packet),
+            model,
+            None,
+            dir.clone(),
+            None,
+            no_programs,
+            false,
+        )
+        .unwrap();
+        assert_eq!(task.info.mode, Some(MODE_TOURNAMENT));
+        assert!(task.info.read_only, "mode 7 must mark this connection read-only");
+        let mut tested_info = task.info.clone();
+        tested_info.tested = true;
+        assert!(
+            !crate::game_lighting::allow::corsair_may_take_part(&tested_info),
+            "game lighting must not drive a read-only or Tournament Switch device"
+        );
+        sim.state().sent.clear();
+        let err = task.set_lighting(Rgb::WHITE).unwrap_err().to_string();
+        assert!(err.contains("Tournament Switch"), "{err}");
+        assert!(sim.state().sent.is_empty(), "mode 7 must never send HID writes");
+
+        // Same safeguard applies if a mouse reports mode 7: performance controls stay hidden and unused.
+        let mouse_sim = SimMouse::new(SimState { mode: MODE_TOURNAMENT, ..Default::default() });
+        let mut mouse = open_sim(&mouse_sim, 0x1B9E, dir.clone(), no_programs);
+        assert!(mouse.info.read_only);
+        assert_eq!(mouse.info.dpi_limits, None);
+        assert!(mouse.info.polling_rates_hz.is_empty());
+        mouse_sim.state().sent.clear();
+        assert!(mouse.set_dpi(800).unwrap_err().to_string().contains("Tournament Switch"));
+        assert!(mouse.set_polling_rate(1000).unwrap_err().to_string().contains("Tournament Switch"));
+        assert!(mouse.set_lighting(Rgb::WHITE).unwrap_err().to_string().contains("Tournament Switch"));
+        assert!(mouse_sim.state().sent.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

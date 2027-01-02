@@ -60,7 +60,7 @@ Reply:
 | Byte | Meaning |
 |---|---|
 | 1 | the command again: a reply to another command is not ours |
-| 2 | status: `0x00` success, `0x05` not supported; `0x01` labelled invalid value and `0x03` labelled failed by OpenRGB; `0x03` when opening a handle that is already open (ckb-next) or writing without an open handle (ckb-next); `0x03` with `0x01` in byte 3 also answered `GET` of firmware (`0x13`), polling rate (`0x01`) and physical layout (`0x41`) on a K70 RGB TKL reporting mode `7` (issue 618); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450, and on the K70 PRO TKL, issue 508). Both also answer `0x06` to closing a handle that is not open (same issues) |
+| 2 | status: `0x00` success, `0x05` not supported; `0x01` labelled invalid value and `0x03` labelled failed by OpenRGB; `0x03` when opening a handle that is already open (ckb-next) or writing without an open handle (ckb-next); `0x03` with `0x01` in byte 3 also answered `GET` of firmware (`0x13`), polling rate (`0x01`) and physical layout (`0x41`) on a K70 RGB TKL while its physical Tournament Switch was on (mode `7`, issue 618); `0x01` or `0x06` when opening a lighting resource the device does not have (ckb-next, seen on some K100 and "probably" meaning that; `0x06` on the K70 MAX, issues 449 and 450, and on the K70 PRO TKL, issue 508). Both also answer `0x06` to closing a handle that is not open (same issues) |
 | 3… | value |
 
 ## Commands
@@ -83,7 +83,7 @@ Other commands exist (reading data, probing a handle). PeriHub does not use them
 |---|---|---|
 | `0x01` | polling rate | 1 = 125 Hz, 2 = 250 Hz, 3 = 500 Hz, 4 = 1000 Hz, 5 = 2000 Hz, 6 = 4000 Hz, 7 = 8000 Hz **(both)**; PeriHub only writes this property on wired Bragi mice (never on keyboards or wireless receivers) |
 | `0x02` | brightness | 0–1000 (ckb-next) |
-| `0x03` | mode | 1 = hardware (the device follows its own settings), 2 = software (the host drives it) **(both)**; neither ckb-next (`e22eaf2`), OpenLinkHub (`4bf0a06`), nor OpenRGB defines any other value. A real K70 RGB TKL (`1b73`, issue 618) answered `7` (`0x07`) with status `0x00` while refusing `0x13`, `0x01` and `0x41` with status `0x03` (`0x01` in byte 3); what mode `7` means is not known |
+| `0x03` | mode | 1 = hardware (the device follows its own settings), 2 = software (the host drives it) **(both)**, 7 = physical Tournament Switch active (observed on a real K70 RGB TKL `1b73`, issue 618: `GET` of `0x13`, `0x01` and `0x41` all returned status `0x03` with `0x01` in byte 3 while the switch was on, and succeeded once it was turned off; neither ckb-next `e22eaf2`, OpenLinkHub `4bf0a06`, nor OpenRGB defines mode `7`). PeriHub never writes mode `7` and keeps a connection reporting mode `7` read-only |
 | `0x0f` | battery level | 0–1000, tenths of a percent: both divide it by 10 **(both)** |
 | `0x10` | battery status | read by both; what its values mean is not known, PeriHub does not read it |
 | `0x11` | USB vendor id | read only (ckb-next) |
@@ -342,14 +342,18 @@ Older Corsair keyboards (K95 RGB PLATINUM, K65 RGB, K68 and others) speak an old
 
 Confirmed read-only observations on keyboards:
 
-- **K70 RGB TKL (`1b73`)** (issue 618, PeriHub 0.20.0 on Windows, USB cable, 1024-byte packets): `GET` mode
-  (`0x03`) succeeded with value `7` (`0x07`), while `GET` firmware (`0x13`), polling rate (`0x01`) and physical
-  layout (`0x41`) each answered status `0x03` with `0x01` in byte 3. Neither ckb-next (`e22eaf2`), OpenLinkHub
-  (`4bf0a06`), nor OpenRGB defines mode `7`. Unlike the K70 MAX (`1bc0`, mode `1`, issues 449 and 450) and the
-  K70 PRO TKL (`2b14`, mode `1`, issue 508), this unit did not answer those property reads without switching mode;
-  note that both ckb-next and OpenLinkHub switch to software mode (`0x03` = 2) before reading properties/firmware,
-  and the K70 RGB TKL also has a physical Tournament Switch on the back (whether either explains mode `7` is not
-  confirmed). Experimental lighting was not tried.
+- **K70 RGB TKL (`1b73`)** (issue 618, USB cable, 1024-byte packets, Windows):
+  - With the physical **Tournament Switch on** (PeriHub 0.20.0, confirmed by the owner on 2027-01-02 with no other
+    RGB/monitoring program running): `GET` mode (`0x03`) succeeded with value `7` (`0x07`), while `GET` firmware
+    (`0x13`), polling rate (`0x01`) and physical layout (`0x41`) each answered status `0x03` with `0x01` in byte 3.
+    PeriHub keeps connections reporting mode `7` read-only and never tries to switch out of it.
+  - With the physical **Tournament Switch off** (PeriHub 0.21.0, 2027-01-02, no other RGB/monitoring program running):
+    all reads succeeded without switching mode: firmware `1.8.25` (`01 08 19` LE), mode `1` (hardware), polling rate
+    `2000 Hz` (`0x05`), physical layout `1` (ANSI), no read errors. The session write log recorded 34 writes (0
+    refused), ending with 20-second `keep-alive` writes (`09:55:17` to `09:58:17`), `close lighting` (`09:58:19`),
+    and `set mode` (`09:58:20`), all 1024 bytes `ok`; these writes are sent only while experimental lighting is turned
+    on (the cumulative log persists after turning it off). Whether the keys actually changed colour on resource `0x01`
+    was not stated in the report, and the confirmation checkboxes were left empty, so this model is not confirmed yet.
 
 ### Keyboards on resource `0x22`
 

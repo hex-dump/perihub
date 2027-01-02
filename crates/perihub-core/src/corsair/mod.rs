@@ -49,6 +49,10 @@ pub mod property {
 
 pub const MODE_HARDWARE: u8 = 1;
 pub const MODE_SOFTWARE: u8 = 2;
+/// Observed on the K70 RGB TKL (`1b1c:1b73`, issue #618) while the physical Tournament Switch is on:
+/// firmware (`0x13`), polling rate (`0x01`) and physical layout (`0x41`) reads all return status
+/// `0x03`. PeriHub never writes this value and keeps the connection read-only.
+pub const MODE_TOURNAMENT: u8 = 7;
 
 /// Decodes a Bragi polling rate property value (`0x01`) into Hz.
 pub const fn polling_hz(value: u32) -> Option<u16> {

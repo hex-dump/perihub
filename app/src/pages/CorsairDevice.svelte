@@ -320,7 +320,7 @@
     {/snippet}
     {#if info.tested}
       <b>{t("devices.peripheral.testedLead", { name: info.model })}</b> {t("devices.corsair.testedBody", { noun })}
-    {:else if info.read_only}
+    {:else if info.read_only && info.mode !== 7}
       {t("devices.peripheral.untestedBody", { source: "OpenRGB, ckb-next" })}
     {:else}
       <b>{t("devices.corsair.expSupport")}</b> {t("devices.corsair.untestedBody", { noun, model: info.model })}
@@ -331,6 +331,10 @@
     <div class="notice error mode" role="alert">
       <b>{t("devices.corsair.programRunning", { programs: otherPrograms.join(", ") })}</b>
       {t("devices.corsair.programRunningBody", { noun })}
+    </div>
+  {:else if info.mode === 7}
+    <div class="notice info mode">
+      {t("devices.corsair.tournamentMode", { noun })}
     </div>
   {:else if info.mode === 2}
     <div class="notice info mode">
@@ -443,7 +447,9 @@
 
       <Section title={t("devices.peripheral.lighting")} note={t("devices.corsair.sessionNote")}>
         <div class="lighting">
-          {#if info.read_only || (info.leds === 0 && info.receiver === info.product_id)}
+          {#if info.mode === 7}
+            <p class="muted">{t("devices.corsair.tournamentLighting", { noun })}</p>
+          {:else if info.read_only || (info.leds === 0 && info.receiver === info.product_id)}
             <!-- Read only until someone tests it, as a mouse known by its own receiver (KATAR PRO WIRELESS). -->
             <p class="muted">{t("devices.corsair.readsOnly", { model: info.model })}</p>
           {:else if info.leds === 0}
