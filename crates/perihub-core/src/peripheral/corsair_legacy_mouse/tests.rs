@@ -661,6 +661,59 @@ fn scimitar_pro_rgb_silent_reports_feature_and_control_interface() {
     assert!(status.1.contains("feature report"), "{status:?}");
     assert!(status.1.contains("control interface"), "{status:?}");
     assert!(!status.1.contains("first interface (0)"), "{status:?}");
+    assert!(task.info.details.iter().all(|(label, _)| label != "Feature report error"));
+    let _ = std::fs::remove_dir_all(task.backups());
+}
+
+#[test]
+fn scimitar_pro_rgb_surfaces_feature_report_hid_error_when_fallback_times_out() {
+    struct FailingGetFeatureHid {
+        feature_error: &'static str,
+        sent: Arc<Mutex<Vec<Vec<u8>>>>,
+    }
+
+    impl Hid for FailingGetFeatureHid {
+        fn write(&self, data: &[u8]) -> Result<usize> {
+            self.sent.lock().unwrap().push(data.to_vec());
+            Ok(data.len())
+        }
+        fn read_timeout(&self, _buf: &mut [u8], _timeout_ms: i32) -> Result<usize> {
+            Ok(0)
+        }
+        fn send_feature(&self, data: &[u8]) -> Result<()> {
+            self.sent.lock().unwrap().push(data.to_vec());
+            Ok(())
+        }
+        fn get_feature(&self, _buf: &mut [u8]) -> Result<usize> {
+            Err(Error::Hid(hidapi::HidError::HidApiError { message: self.feature_error.into() }))
+        }
+    }
+
+    let feature_error = "HidD_GetFeature: (0x0000001F) A device attached to the system is not functioning.";
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let hid = FailingGetFeatureHid { feature_error, sent: sent.clone() };
+    let task = start_for_replay(
+        Box::new(hid),
+        None,
+        scimitar_pro_model(),
+        SCIMITAR_PRO_RGB,
+        std::env::temp_dir().join(format!("perihub-test-scimitar-pro-feature-err-{}", std::process::id())),
+    )
+    .unwrap();
+    assert!(!task.info.editable);
+    let details = &task.info.details;
+    let status = details.iter().find(|(label, _)| label == "Status").unwrap();
+    assert!(status.1.contains("feature report"), "{status:?}");
+    assert!(status.1.contains("control interface"), "{status:?}");
+    let err = details.iter().find(|(label, _)| label == "Feature report error").expect("feature error surfaced");
+    assert!(err.1.contains(feature_error), "{err:?}");
+    // Matches #653's transcript shape: feature_set and write succeed, get_feature fails so it is absent.
+    assert!(task.info.transcript.contains("\"op\":\"feature_set\""), "{}", task.info.transcript);
+    assert!(task.info.transcript.contains("\"op\":\"write\""), "{}", task.info.transcript);
+    assert!(!task.info.transcript.contains("\"op\":\"feature_get\""), "{}", task.info.transcript);
+    let recorded = sent.lock().unwrap();
+    assert_eq!(recorded.len(), 2, "one feature SET followed by one output fallback");
+    assert!(recorded.iter().all(|r| r[..3] == [0x00, GET, IDENT]));
     let _ = std::fs::remove_dir_all(task.backups());
 }
 
