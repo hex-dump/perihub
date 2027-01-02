@@ -4183,7 +4183,7 @@
       "brand": "Razer",
       "name": "DeathAdder V2",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-deathadder-v2.html",
       "usb_ids": [
         "1532:0084"
@@ -4191,6 +4191,10 @@
       "linux": {
         "kind": "interface",
         "interface": 0
+      },
+      "confirmed_by": {
+        "login": "David06110",
+        "issue": 627
       },
       "note": "DPI up to 20000, polling rate; brightness of logo and scroll wheel; one colour, not saved"
     },

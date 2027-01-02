@@ -1247,7 +1247,7 @@
         {
           "name": "DeathAdder V2",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Basilisk V2",
