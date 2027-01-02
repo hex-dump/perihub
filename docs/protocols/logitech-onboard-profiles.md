@@ -72,9 +72,9 @@ on a real mouse. In particular, PeriHub has never met a mouse without a profile 
 - Sector sizes seen: 256 (G502 HERO, U1 27.03), 255 (G502 HERO, U1 74.00, #20; G502 X Wireless,
   #15). A 255-byte sector is written as 16 blocks, the last one carrying 15 bytes.
 - Profile formats seen: 1 (G502 Proteus Core, issue #159), 2 (G502 HERO), 3 (G502 X Wireless), 4 (G903 HERO, issues
-  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 8 (PRO X2 SUPERSTRIKE, issue #616, layout not
-  documented yet), 10 (G502 X PLUS and G502 X Wireless with newer firmware, issues #490 and #125). libratbag and Solaar
-  read and write formats 1 to 5 with one layout.
+  #22 and #115), 5 (G502 X PLUS, issue #149), 6 and 7 (see below), 8 (PRO X2 SUPERSTRIKE, issue #616, and
+  PRO X1 SUPERSTRIKE, issue #654, layout not documented yet), 10 (G502 X PLUS and G502 X Wireless with newer
+  firmware, issues #490 and #125). libratbag and Solaar read and write formats 1 to 5 with one layout.
 
 ## The profile list
 
@@ -747,6 +747,19 @@ features (such as `0x1b0c`, `0x9403`, `0x1e30`, or `0x1877`). Targeted USB captu
 (`docs/captures.md`) changing one setting at a time are needed before enabling writes. **PeriHub
 does not assume a layout for format 8**: it keeps the mouse strictly read-only, does not parse or
 save format 8 profiles, and reads `0x2202`, `0x8061`, and profile 1 / factory profile 1 read-only.
+
+The PRO X1 SUPERSTRIKE (wireless id `40cd`, cable id `c0b7` in `0x0003`, behind a `c547` receiver,
+firmware `BL3 04.00.0005` / `MPM 48.00.0005`, [#654](https://github.com/hex-dump/perihub/issues/654),
+`crates/perihub-core/tests/fixtures/transcripts/logitech-pro-x1-superstrike-receiver.json`) reports
+the same `0x8100` answer `01 08 01 05 01 05 10 00 ff 0a 04`: memory model 1, **profile format 8**,
+macro format 1, 5 profiles (1 factory), 5 buttons and 16 sectors of 255 bytes. It reports `0x2202`
+axes answer `00 05 08` and range `00 00 00 00 64 e0 32 64` (100 to 25600 DPI, step 50), and `0x8061`
+mask `00 0f` (125 to 1000 Hz through the receiver). Compared with the PRO X2 SUPERSTRIKE receiver
+report in [#616](https://github.com/hex-dump/perihub/issues/616), its feature table lists 34 features
+(excluding root) instead of 35: `0x8090 v3` is absent and `0x1b0c` is `v1` (as on the PRO X2 USB report
+in #616 comment #6) instead of `v0`. The #654 report was recorded before the mouse was in
+`hidpp::models::MODELS`, so it contains no profile sector and no active DPI reading yet; PeriHub keeps
+it strictly read-only as well.
 
 ## The G604, and a mouse over Bluetooth Low Energy
 
