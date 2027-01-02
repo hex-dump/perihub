@@ -11,9 +11,33 @@
   "recorded_by": "PeriHub 0.21.0 on windows x86_64",
   "source": "issue #662",
   "notes": [
-    "Added with the confirmation of this device by cargo xtask confirm, from the transcript of its test report. Its `expect` holds only what the confirmation is about: add the values the tester confirmed (docs/replay.md)."
+    "Added with the confirmation of this device by cargo xtask confirm, from the transcript of its test report (issue #662).",
+    "The tester (Windows x86_64, PeriHub 0.21.0) confirmed model Razer Basilisk V3 35K, DPI 2300, polling rate 1000 Hz, and 52 % brightness for Logo (0x04) and Scroll wheel (0x01), raw 0x84.",
+    "Firmware v1.0 (raw 01 00) was read cleanly; the tester answered [not sure] because they were unsure of the version shown in Synapse.",
+    "The session-only DPI save test (2300 -> 2301 -> 2300, including undo) passed: write_roundtrip read back 2301 DPI, restored and undo_restored both read back 2300 DPI."
   ],
   "expect": {
+    "brand": "Razer",
+    "model": "Basilisk V3 35K",
+    "firmware": "v1.0",
+    "settings": {
+      "dpi_levels": [
+        2300
+      ],
+      "polling_hz": 1000,
+      "leds": [
+        {
+          "mode": 0,
+          "brightness": 52,
+          "color": "#000000"
+        },
+        {
+          "mode": 0,
+          "brightness": 52,
+          "color": "#000000"
+        }
+      ]
+    },
     "problem": null
   },
   "events": [
