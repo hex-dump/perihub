@@ -9324,7 +9324,7 @@
       "kind": "mouse",
       "family": "razer",
       "page": "devices/razer-basilisk-v3-35k.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:00cb"
       ],
@@ -9341,9 +9341,16 @@
             "interface": 3,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "AxelFrotscher",
+            "issue": 662,
+            "confirmed_ids": [
+              "1532:00cb"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",
