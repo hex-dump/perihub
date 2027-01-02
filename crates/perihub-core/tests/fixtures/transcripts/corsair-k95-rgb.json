@@ -1,0 +1,53 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1b11",
+    "name": "Corsair K95 RGB"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.21.0 on linux x86_64",
+  "source": "issue #645",
+  "notes": [
+    "Real Corsair K95 RGB (1b1c:1b11, bcdDevice 0x0308) read-only test report from Oates83 (PeriHub 0.21.0 on linux x86_64, comment 5).",
+    "Answered via feature_get (report ID 0, 65 bytes) after the interrupt write received no answer. Bytes 14-15 are 11 1b (little-endian 0x1b11), firmware 08 03 (3.08), bootloader 11 00 (0.11), polling 01 (1 ms / 1000 Hz), kind c0 (keyboard), layout 01 (ISO, matching system layout se).",
+    "The report's answers and checks fields were empty ({}). Under 'What is wrong or missing', the tester noted that the generic Nordic 100% keyboard drawing lacks the media buttons, M1-M3 and MR profile buttons, 18 G-buttons, brightness button and Windows-lock button, and shows no lighting effects. Kept strictly read-only."
+  ],
+  "expect": {
+    "problem": null,
+    "firmware": "3.08",
+    "readable": true,
+    "editable": false,
+    "can_save": false,
+    "settings": {
+      "polling_hz": 1000
+    },
+    "layout": {
+      "physical": "iso",
+      "region": null,
+      "read": "Corsair identification, layout 1"
+    },
+    "details": [
+      [
+        "Bootloader",
+        "0.11"
+      ],
+      [
+        "Polling interval",
+        "1 ms (1000 Hz)"
+      ],
+      [
+        "Identification",
+        "0e 01 00 00 01 01 00 01 08 03 11 00 1c 1b 11 1b 01 01 03 06 c0 ff 40 01"
+      ]
+    ]
+  },
+  "events": [
+    {"op":"descriptor","data":"06 c2 ff 09 04 a1 01 15 00 26 ff 00 95 40 75 08 09 02 b1 02 09 02 81 02 09 04 91 02 c0"},
+    {"op":"write","data":"00 0e 01","len":65},
+    {"op":"feature_set","data":"00 0e 01","len":65},
+    {"op":"feature_get","report_id":0,"data":"00 0e 01 00 00 01 01 00 01 08 03 11 00 1c 1b 11 1b 01 01 03 06 c0 ff 40 01 03 00 00 00 02 44","len":65}
+  ]
+}

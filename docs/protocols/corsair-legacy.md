@@ -26,7 +26,9 @@ Sources (read only, for the protocol facts; none of them was run):
 - The device request [#491](https://github.com/hex-dump/perihub/issues/491): the same of a K70 RGB MK.2, read by PeriHub
   0.18.0 on Windows (bcdDevice `0x0324`).
 - The device request [#645](https://github.com/hex-dump/perihub/issues/645): the USB interfaces and report descriptors of
-  a K95 RGB (`1b1c:1b11`), read by PeriHub 0.20.0 on Linux (bcdDevice `0x0308`).
+  a K95 RGB (`1b1c:1b11`), read by PeriHub 0.20.0 on Linux (bcdDevice `0x0308`), and its real-hardware read-only test
+  report from PeriHub 0.21.0 on Linux (`feature_get` answer for `0e 01`, saved as
+  `crates/perihub-core/tests/fixtures/transcripts/corsair-k95-rgb.json`).
 - For the K95 RGB (`1b1c:1b11`), from ckb-next (`src/daemon/usb.h`, `FIRMWARE.unsigned`): its product id (`0x1b11`,
   distinct from the older non-RGB K95 `0x1b08`, the K95 PLATINUM `0x1b2d` and the K95 PLATINUM XT `0x1b89`), that it
   uses this older protocol rather than Bragi, is not in the file-based hardware-save or adjustable-polling-rate sets,
@@ -201,7 +203,8 @@ nobody has confirmed one of this protocol):
 
 ## K95 RGB (`1b1c:1b11`), read-only
 
-Asked for in [#645](https://github.com/hex-dump/perihub/issues/645) (PeriHub 0.20.0 on Linux, `bcdDevice 0x0308`).
+Asked for and tested in [#645](https://github.com/hex-dump/perihub/issues/645) (descriptor from PeriHub 0.20.0 on
+Linux, `bcdDevice 0x0308`; read-only test report from PeriHub 0.21.0 on Linux x86_64).
 ckb-next places `1b1c:1b11` in this older protocol (not Bragi), and OpenRGB detects it on interface 1, usage page
 `ffc2` **(both)**. It is distinct from the K95 non-RGB (`1b08`), K95 PLATINUM (`1b2d`) and K95 PLATINUM XT (`1b89`).
 
@@ -225,15 +228,28 @@ Linux.
 ### What PeriHub sends and leaves out
 
 **PeriHub sends it the identification (`0e 01`) and nothing else**, using the same interrupt-then-feature-report path as
-the K70 RGB MK.2, and shows the firmware (`3.08` expected for `bcdDevice 0x0308`), bootloader, polling interval and
-physical layout (byte 23). It accepts the product id `1b11` in either byte order because nobody has recorded a K95 RGB
-`0e 01` answer in `corsair-protocol` (`sniffs/` has no `1b11` file).
+the K70 RGB MK.2, and shows the firmware, bootloader, polling interval and physical layout (byte 23).
+
+Verified on real hardware in [#645](https://github.com/hex-dump/perihub/issues/645) (PeriHub 0.21.0 on Linux x86_64,
+`bcdDevice 0x0308`, replay fixture `crates/perihub-core/tests/fixtures/transcripts/corsair-k95-rgb.json`):
+
+- After `write` (`00 0e 01`, 65 bytes) received no interrupt answer, the keyboard answered via `feature_get` (report
+  ID `0`, 65 bytes):
+  `00 0e 01 00 00 01 01 00 01 08 03 11 00 1c 1b 11 1b 01 01 03 06 c0 ff 40 01 03 00 00 00 02 44` (zero-padded to 65
+  bytes).
+- Decoded fields: firmware `08 03` (`3.08`, matching `bcdDevice 0x0308`), bootloader `11 00` (`0.11`), vendor `1c 1b`
+  (`1b1c`), product ID bytes 14-15 `11 1b` (little-endian `0x1b11`, matching ckb-next), polling interval `01` (`1 ms`,
+  `1000 Hz`), kind `c0` (keyboard), physical layout `01` (ISO, matching system layout `se`).
+- The driver still accepts the product ID in either byte order (shared helper with the K55 RGB and K70 RGB MK.2).
+- In the report, `answers` and `checks` were empty (`{}`). The tester noted that PeriHub's generic Nordic 100% keyboard
+  drawing omits the media buttons, M1-M3 and MR profile buttons, 18 G-buttons, brightness button and Windows-lock
+  button, and shows no lighting effects (expected while the device is read-only).
 
 Left out (read-only):
 
-- No tester has confirmed any write command on a keyboard of this older protocol (the K70 RGB MK.2 confirmation in #599
-  covers read-only identification only). Under [CONTRIBUTING.md](../../CONTRIBUTING.md#new-devices), a new keyboard of
-  this family stays read-only.
+- No tester has confirmed any write command on a keyboard of this older protocol (the K70 RGB MK.2 report in #599 and
+  the K95 RGB report in #645 cover read-only identification only). Under
+  [CONTRIBUTING.md](../../CONTRIBUTING.md#new-devices), a new keyboard of this family stays read-only.
 - **Per-key lighting (`7f` stream):** uses 9-bit colours per key (not in ckb-next's `IS_FULLRANGE`), has no read-back,
   and requires the special-function switch (`07 04 02`) and key input table. ckb-next also marks this model with
   `NEEDS_UNCLEAN_EXIT` for Linux `usbhid`.
@@ -271,8 +287,8 @@ still type.
 - **Hardware effects.** No source selects the K55's built-in effects from the computer; they are on its keys.
 - **Resets, firmware update, hardware colour, the sidelight packet** (`07 05 08`, which OpenRGB also sends on this
   keyboard for reasons its notes do not give) and the 7f stream: never sent.
-- **Other legacy Corsair keyboards** (K70 RGB, K95 RGB, STRAFE and others): they use the 7f stream with 24-bit colours per
-  key or 9-bit ones, and nobody has asked for them yet. The K70 RGB MK.2 has its own section above.
+- **Other legacy Corsair keyboards** (K70 RGB, STRAFE and others): they use the 7f stream with 24-bit colours per
+  key or 9-bit ones, and nobody has asked for them yet. The K70 RGB MK.2 and K95 RGB have their own sections above.
 
 ## Cautions for the first tester
 
