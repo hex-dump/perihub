@@ -53,7 +53,14 @@ A mouse whose firmware is not the one in the table is read for its firmware only
   (report 5 failed right on the firmware read with `ERROR_INVALID_FUNCTION`). PeriHub opens the `0xFF00` collections
   of the same USB interface and nonzero Windows device container, reads each one's report descriptor to tell which
   declares feature report 5 and which declares feature report 4 or 6, and sends commands and configuration block
-  reads/writes to their own collections when they differ. It reads report 4 or 6 with a 520-byte buffer.
+  reads/writes to their own collections when they differ. It reads report 4 or 6 with a 520-byte buffer. A Windows
+  0.21.0 report on the Model O Eternal (issue #348, 2027-01-02) still saw only the single report-5 descriptor
+  (`06 00 ff 09 01 a1 01 85 05 09 00 15 00 26 ff 00 75 08 95 05 b1 02 c0`), with no second collection paired and both
+  report 4 and report 6 failing on that handle; because the Linux report (#279, PeriHub 0.13.0) predates descriptor
+  recording, PeriHub now includes a read-only `HID collections` diagnostic in the test report when a split-collection
+  SinoWealth device fails to pair on Windows (listing each interface, usage page/usage, open status, container match
+  state, and descriptor report summary without opening other usage pages or interfaces, and without paths, serial
+  numbers or raw container IDs).
 - **Right after a write**, OpenRGB found that reading the block back returns zeros from byte `0x2C` onwards; it
   waits 50 ms before the next reading.
 

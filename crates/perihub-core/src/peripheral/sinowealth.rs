@@ -1040,4 +1040,40 @@ mod tests {
         assert_eq!(state.lock().unwrap().block[DPIS + 1], 11);
         let _ = std::fs::remove_dir_all(task.backups());
     }
+
+    #[test]
+    fn collections_diagnostic_note_is_shown_only_when_problem_is_present_and_survives_refresh() {
+        let note = "if=1 ff00/0001 (main, container=ok, desc=id5:f6); if=1 ff01/0001 (other-page)".to_string();
+
+        // Failing single-collection read (like #348 on Windows): note is attached and survives info() refresh.
+        let state = mouse(CONFIG_SHORT);
+        {
+            let mut m = state.lock().unwrap();
+            m.firmware = b"1009";
+        }
+        let (cmd, _cfg) = split_fake(state);
+        let mut failing = start_for_test(Box::new(cmd), find(0x3794, 0xA000).unwrap(), 0xA000, true, temp("diag-err"))
+            .unwrap()
+            .with_collections_note(Some(note.clone()));
+        assert!(failing.info.problem.is_some());
+        assert_eq!(
+            failing.info.details.iter().filter(|(k, _)| k == "HID collections").collect::<Vec<_>>(),
+            vec![&("HID collections".to_string(), note.clone())]
+        );
+        let refreshed = failing.info().unwrap();
+        assert_eq!(
+            refreshed.details.iter().filter(|(k, _)| k == "HID collections").collect::<Vec<_>>(),
+            vec![&("HID collections".to_string(), note.clone())]
+        );
+        let _ = std::fs::remove_dir_all(failing.backups());
+
+        // Healthy read (problem == None): diagnostic note stays hidden.
+        let state = mouse(CONFIG_SHORT);
+        let healthy = start_for_test(Box::new(fake(state)), model_o(), 0x0036, true, temp("diag-ok"))
+            .unwrap()
+            .with_collections_note(Some(note));
+        assert_eq!(healthy.info.problem, None);
+        assert!(!healthy.info.details.iter().any(|(k, _)| k == "HID collections"));
+        let _ = std::fs::remove_dir_all(healthy.backups());
+    }
 }
