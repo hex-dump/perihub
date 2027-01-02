@@ -493,7 +493,7 @@ The K55 RGB (`1b1c:1b3d`) speaks Corsair's older protocol, described in
 ### Corsair K70 RGB MK.2 and K95 RGB (older protocol)
 
 - **K70 RGB MK.2 (`1b1c:1b49`)**, ✅ Supported (read-only): confirmed on real hardware ([issue #599](https://github.com/hex-dump/perihub/issues/599), requested in [issue #491](https://github.com/hex-dump/perihub/issues/491)).
-- **K95 RGB (`1b1c:1b11`)**, 👁 Read-only: nobody has tried PeriHub on one yet ([issue #645](https://github.com/hex-dump/perihub/issues/645)). Distinct from the K95 non-RGB (`1b08`), K95 PLATINUM (`1b2d`) and K95 PLATINUM XT (`1b89`).
+- **K95 RGB (`1b1c:1b11`)**, 👁 Read-only: identification read verified on Linux (`bcdDevice 0x0308`, PeriHub 0.21.0, [issue #645](https://github.com/hex-dump/perihub/issues/645)): answered via feature report with firmware `3.08`, bootloader `0.11`, `1000 Hz`, layout `1` (ISO) and little-endian product ID bytes `11 1b`; stays read-only (no write command is confirmed on this protocol, the report's `answers` and `checks` were empty, and the generic 100% drawing does not yet show its 18 G-keys, M1-M3/MR, media, brightness or Windows-lock keys). Distinct from the K95 non-RGB (`1b08`), K95 PLATINUM (`1b2d`) and K95 PLATINUM XT (`1b89`).
 
 Both speak the same older protocol as the K55 RGB, described in
 [protocols/corsair-legacy.md](protocols/corsair-legacy.md) from facts in
