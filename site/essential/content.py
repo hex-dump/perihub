@@ -357,15 +357,26 @@ def _guide_entries(lang: str) -> List[Tuple[str, str, str, str]]:
                 "Report dal campo",
                 "Verifiche reali su G305, G604, SCIMITAR RGB e G502 X PLUS",
                 (
+                    '<section id="mixed-setup">'
+                    '<h3>G502 HERO + Apex 3 TKL</h3>'
+                    '<p>Sul <a href="devices.html#model-logitech-g502-hero">Logitech G502 HERO</a> salva i DPI nel profilo del mouse. Sulla <a href="devices.html#model-steelseries-apex-3-tkl">SteelSeries Apex 3 TKL</a> scegli un colore fisso. Poi chiudi PeriHub.</p>'
+                    '<p>Il mouse conserva i DPI. La tastiera mantiene il colore finché riceve alimentazione. Per gli effetti animati lascia PeriHub aperto.</p>'
+                    '<p><a href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_mixed">Microsoft Store</a> · <a href="download.html">Tutti i download</a></p>'
+                    '</section>'
                     '<section id="g305">'
-                    "<h3>G305 e riconnessione</h3>"
-                    "<p>Dopo un errore di salvataggio su PeriHub 0.15.0 (ricevitore LIGHTSPEED a 8 ms con "
-                    'profilo a 1 ms) corretto nella <a href="https://github.com/hex-dump/perihub/pull/388">PR #388</a>, '
-                    "un utente Windows con PeriHub 0.17.0 ha superato tutte e cinque le verifiche. Il mouse "
-                    "ha riportato 850 DPI temporanei, si è riconnesso mantenendo 850 DPI e sia il "
-                    "ripristino manuale sia l'annullamento temporizzato sono tornati a 800 DPI. "
-                    '<a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Leggi le cinque verifiche</a> · '
-                    '<a href="devices.html#model-logitech-g305">G305 nel catalogo</a>.</p>'
+                    "<h3>Il G305 conserva i DPI dopo la riconnessione?</h3>"
+                    '<p>Sì, sul <a href="devices.html#model-logitech-g305">G305 con ricevitore LIGHTSPEED</a> '
+                    'del <a href="https://github.com/hex-dump/perihub/issues/593">test #593</a>. '
+                    "Su Windows, con PeriHub 0.19.0, il tester ha cambiato un livello da 1600 a 1650 DPI. "
+                    "Dopo la riconnessione il mouse riportava ancora 1650 DPI. Il ripristino manuale e "
+                    "l’annullamento automatico lo hanno riportato a 1600 DPI.</p>"
+                    "<p>Per provarlo, verifica che PeriHub consenta il salvataggio sul formato di memoria del tuo mouse. "
+                    "Usa il ricevitore con almeno il 15% di batteria. In Prova il mio dispositivo controlla "
+                    "il valore di partenza e segui la prova di salvataggio e ripristino.</p>"
+                    '<p>Un altro G305 ha mantenuto <a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">850 DPI</a> '
+                    'dopo la <a href="https://github.com/hex-dump/perihub/pull/388">correzione #388</a>.</p>'
+                    '<p><a href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_g305">Microsoft Store</a> · '
+                    '<a href="download.html">Tutti i download</a></p>'
                     "</section>"
                     '<section id="g604">'
                     "<h3>G604 via Bluetooth</h3>"
@@ -573,15 +584,26 @@ def _guide_entries(lang: str) -> List[Tuple[str, str, str, str]]:
             "Field reports",
             "Real-hardware checks for G305, G604, SCIMITAR RGB and G502 X PLUS",
             (
+                '<section id="mixed-setup">'
+                '<h3>G502 HERO + Apex 3 TKL</h3>'
+                '<p>Save your DPI to the onboard profile on a <a href="devices.html#model-logitech-g502-hero">Logitech G502 HERO</a>. Pick a static colour on a <a href="devices.html#model-steelseries-apex-3-tkl">SteelSeries Apex 3 TKL</a>. Then close PeriHub.</p>'
+                '<p>The mouse keeps its DPI. The keyboard keeps its colour until it loses power. For animated effects, leave PeriHub running.</p>'
+                '<p><a href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_mixed">Microsoft Store</a> · <a href="download.html">All downloads</a></p>'
+                '</section>'
                 '<section id="g305">'
-                "<h3>G305 reconnection check</h3>"
-                "<p>After a PeriHub 0.15.0 save failure (LIGHTSPEED receiver reporting 8 ms while the "
-                'profile held 1 ms) was fixed in <a href="https://github.com/hex-dump/perihub/pull/388">PR #388</a>, '
-                "a Windows owner retested with PeriHub 0.17.0 and passed all five checks. The mouse "
-                "reported temporary 850 DPI, reconnected with 850 DPI still saved, and both manual "
-                "restore and timed undo returned to 800 DPI. "
-                '<a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">Read the five checks</a> · '
-                '<a href="devices.html#model-logitech-g305">G305 in catalog</a>.</p>'
+                "<h3>Does the G305 keep its DPI after reconnecting?</h3>"
+                '<p>Yes, on the <a href="devices.html#model-logitech-g305">G305 with a LIGHTSPEED receiver</a> '
+                'in <a href="https://github.com/hex-dump/perihub/issues/593">test #593</a>. '
+                "On Windows with PeriHub 0.19.0, the tester changed one stage from 1600 to 1650 DPI. "
+                "The mouse still reported 1650 DPI after reconnecting. Both manual restore and timed "
+                "undo brought it back to 1600 DPI.</p>"
+                "<p>To try it, check that PeriHub allows saving to your mouse’s memory format. Use the "
+                "receiver with at least 15% battery left. Open Test my device, check the original value "
+                "and follow the steps to test saving and restoring it.</p>"
+                '<p>Another G305 kept <a href="https://github.com/hex-dump/perihub/issues/363#issuecomment-7939844903">850 DPI</a> '
+                'after <a href="https://github.com/hex-dump/perihub/pull/388">fix #388</a>.</p>'
+                '<p><a href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_g305">Microsoft Store</a> · '
+                '<a href="download.html">All downloads</a></p>'
                 "</section>"
                 '<section id="g604">'
                 "<h3>G604 over Bluetooth</h3>"
@@ -679,8 +701,18 @@ def _render_download(src: Path, lang: str) -> str:
     win_files: List[Tuple[str, str, str]] = info["windows"]  # type: ignore[assignment]
     lin_files: List[Tuple[str, str, str]] = info["linux"]  # type: ignore[assignment]
 
+    store_url = "https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_download"
+    # Keep the signed package first and preserve both standalone installers.
+    win_files = [(store_url, "Microsoft Store", "signed, updated by the Store")] + [
+        item for item in win_files if not item[0].startswith(store_url.split("?")[0])
+    ]
+
     def _localize_pkg(url: str, label: str, meta: str) -> Tuple[str, str]:
         if lang != "it":
+            if url.endswith(".exe") or url.endswith(".msi"):
+                if "unsigned" not in meta.lower():
+                    meta = f"{meta} · unsigned" if meta else "unsigned"
+                return label, meta
             if "AppImage" in label:
                 return "AppImage (portable, any distribution)", meta
             return label, meta
@@ -774,7 +806,7 @@ def _render_download(src: Path, lang: str) -> str:
             "<p>Chiudi le app ufficiali dei produttori (G HUB, SteelSeries GG, iCUE, Synapse) e "
             "disattiva il loro avvio automatico prima di aprire PeriHub.</p>"
             "<p>Gli installer GitHub (.exe e .msi) non sono firmati. La build su "
-            '<a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> è firmata '
+            '<a href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_download">Microsoft Store</a> è firmata '
             "da Microsoft ma può arrivare più tardi e non registra il traffico USB.</p>"
             "<p>Con WinGet usa <code>winget install --id hex-dump.PeriHub -e</code>. Su Linux "
             "<code>.deb</code> e <code>.rpm</code> configurano le regole USB in automatico.</p>"
@@ -831,7 +863,7 @@ def _render_download(src: Path, lang: str) -> str:
             "<p>Quit the maker's app (G HUB, SteelSeries GG, iCUE, Synapse) and disable its "
             "autostart before opening PeriHub.</p>"
             "<p>GitHub Windows installers (.exe and .msi) are unsigned. The "
-            '<a href="https://apps.microsoft.com/detail/9PP9VPW4F327">Microsoft Store</a> build is '
+            '<a href="https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_download">Microsoft Store</a> build is '
             "signed by Microsoft but may arrive later and cannot record USB traffic.</p>"
             "<p>With WinGet run <code>winget install --id hex-dump.PeriHub -e</code>. On Linux "
             "<code>.deb</code> and <code>.rpm</code> set up USB access automatically.</p>"

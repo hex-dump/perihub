@@ -548,6 +548,19 @@ class EssentialSiteIntegrationTests(unittest.TestCase):
                         self.assertIn((f"../{group['en']}", "EN"), info.lang_links)
                         self.assertIn((f"../{it_rel}", "IT"), info.lang_links)
 
+    def test_store_campaigns_and_readme_models(self) -> None:
+        store = "https://apps.microsoft.com/detail/9PP9VPW4F327?cid=ph_"
+        readme = (ROOT / "README.md").read_text("utf-8")
+        self.assertIn(store + "readme", readme)
+        for prefix in ("", "it"):
+            for page, source in (("index", "home"), ("download", "download"), ("guides", "mixed"), ("guides", "g305")):
+                html = (self.site_dir / prefix / (page + ".html")).read_text("utf-8")
+                self.assertIn(store + source + '"', html)
+            catalog = (self.site_dir / prefix / "devices.html").read_text("utf-8")
+            for model in ("logitech-g502-hero", "steelseries-apex-3-tkl", "logitech-g305"):
+                self.assertIn("https://perihub.eu/devices.html#model-" + model, readme)
+                self.assertIn(f'id="model-{model}"', catalog)
+
     def test_dynamic_model_destinations(self) -> None:
         catalog_path = self.site_dir / "catalog-index.json"
         self.assertTrue(catalog_path.is_file(), "catalog-index.json missing from built site")
