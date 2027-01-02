@@ -3215,7 +3215,7 @@
       "kind": "keyboard",
       "family": "corsair-keyboard",
       "page": "devices/corsair-k70-rgb-tkl.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1b1c:1b73"
       ],
@@ -3232,9 +3232,16 @@
             "interface": 1,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "AxelFrotscher",
+            "issue": 618,
+            "confirmed_ids": [
+              "1b1c:1b73"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",

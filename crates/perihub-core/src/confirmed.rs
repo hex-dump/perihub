@@ -62,6 +62,7 @@ pub const USB: &[UsbConfirmation] = &[
     usb(0x1b1c, 0x1b1e, 320, "scott-force"),
     usb(0x1b1c, 0x1b3c, 430, "itsABR4R"),
     usb(0x1b1c, 0x1b49, 599, "kikoptr"),
+    usb(0x1b1c, 0x1b73, 618, "AxelFrotscher"),
     usb(0x1b1c, 0x1be3, 375, "Luminous-Lua"),
     usb(0x1b1c, 0x2b22, 239, "CuriousOctopus"),
     usb(0x2e3c, 0xc365, 301, "bandai223"),
