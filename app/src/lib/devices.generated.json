@@ -1442,7 +1442,7 @@
         {
           "name": "Basilisk V3 35K",
           "kind": "mouse",
-          "level": "experimental"
+          "level": "supported"
         },
         {
           "name": "Basilisk V3 Pro 35K (Wired)",

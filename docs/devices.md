@@ -706,7 +706,7 @@ interface 1 (usage page `ffc0`), the only interface PeriHub opens: the others ca
 
 ## Razer mice
 
-<!-- generated: count razer -->103<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->6<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
+<!-- generated: count razer -->103<!-- end generated --> Razer mice, on their USB cable (the Viper V3 Pro and Pro SE, the DeathAdder V3 Pro and the DeathAdder V3 HyperSpeed also behind their own wireless dongle). <!-- generated: count razer:supported -->7<!-- end generated --> model entries are supported; the others remain experimental. Their protocol
 is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts found in
 [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0): no code was copied.
 
@@ -822,7 +822,7 @@ is described in [protocols/razer-mice.md](protocols/razer-mice.md), from facts f
 | DeathAdder V3 HyperSpeed (Wireless) | `1532:00c5` | interface 0 | 🧪 Experimental | DPI up to 26000, polling rate; battery shown |
 | Pro Click V2 Vertical Edition (Wired) | `1532:00c7` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
 | Pro Click V2 Vertical Edition (Wireless) | `1532:00c8` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |
-| Basilisk V3 35K | `1532:00cb` | interface 3 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
+| Basilisk V3 35K | `1532:00cb` | interface 3 | ✅ Supported | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved |
 | Basilisk V3 Pro 35K (Wired) | `1532:00cc` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Basilisk V3 Pro 35K (Wireless) | `1532:00cd` | interface 0 | 🧪 Experimental | DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved; battery shown |
 | Pro Click V2 (Wired) | `1532:00d0` | interface 0 | 🧪 Experimental | DPI up to 30000, polling rate; battery shown |

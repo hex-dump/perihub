@@ -4858,7 +4858,7 @@
       "brand": "Razer",
       "name": "Basilisk V3 35K",
       "kind": "mouse",
-      "level": "experimental",
+      "level": "supported",
       "page": "devices/razer-basilisk-v3-35k.html",
       "usb_ids": [
         "1532:00cb"
@@ -4866,6 +4866,10 @@
       "linux": {
         "kind": "interface",
         "interface": 3
+      },
+      "confirmed_by": {
+        "login": "AxelFrotscher",
+        "issue": 662
       },
       "note": "DPI up to 35000, polling rate; brightness of logo and scroll wheel; one colour, not saved"
     },
