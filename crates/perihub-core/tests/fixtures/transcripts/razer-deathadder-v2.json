@@ -11,9 +11,31 @@
   "recorded_by": "PeriHub 0.21.0 on windows x86_64",
   "source": "issue #627",
   "notes": [
-    "Added with the confirmation of this device by cargo xtask confirm, from the transcript of its test report. Its `expect` holds only what the confirmation is about: add the values the tester confirmed (docs/replay.md)."
+    "Added with the confirmation of this device by cargo xtask confirm, from the transcript of its test report (issue #627).",
+    "The tester confirmed model Razer DeathAdder V2, firmware v1.2, DPI 1600, polling rate 500 Hz, and 1 % brightness for Logo (0x04) and Scroll wheel (0x01)."
   ],
   "expect": {
+    "brand": "Razer",
+    "model": "DeathAdder V2",
+    "firmware": "v1.2",
+    "settings": {
+      "dpi_levels": [
+        1600
+      ],
+      "polling_hz": 500,
+      "leds": [
+        {
+          "mode": 0,
+          "brightness": 1,
+          "color": "#000000"
+        },
+        {
+          "mode": 0,
+          "brightness": 1,
+          "color": "#000000"
+        }
+      ]
+    },
     "problem": null
   },
   "events": [
