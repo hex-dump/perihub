@@ -1047,8 +1047,8 @@ mod tests {
         assert!(opened_on_linux(model));
     }
 
-    /// A K95 RGB as the sources describe it, with the release number of issue #645 (0x0308) as its firmware.
-    /// Nobody has recorded a K95 RGB `0e 01` answer yet, so the product bytes can be tested in either order.
+    /// A synthetic K95 RGB `0e 01` answer used to test parsing and both product byte orders (the real #645
+    /// feature-report transcript is replayed from `tests/fixtures/transcripts/corsair-k95-rgb.json`).
     fn k95_identification(product: [u8; 2], kind: u8, layout: u8) -> Vec<u8> {
         let head = [
             0x0E, 0x01, 0, 0, 1, 1, 0, 1, 0x08, 0x03, 0x01, 0x00, 0x1C, 0x1B, product[0], product[1], 1, 1, 0, 0, kind,
