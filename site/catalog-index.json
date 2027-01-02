@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 426,
-    "records": 462,
-    "usb_ids": 515,
+    "models": 427,
+    "records": 463,
+    "usb_ids": 516,
     "brands": 19
   },
   "models": [
@@ -15217,6 +15217,46 @@
             "restore": "unknown"
           },
           "note": "DPI up to 8200, polling rate"
+        }
+      ]
+    },
+    {
+      "id": "razer-tartarus-pro",
+      "brand": "Razer",
+      "name": "Tartarus Pro",
+      "full_name": "Razer Tartarus Pro",
+      "aliases": [
+        "TartarusPro"
+      ],
+      "kind": "keyboard",
+      "family": "razer-keyboard",
+      "page": "devices/razer-tartarus-pro.html",
+      "level": "experimental",
+      "ids": [
+        "1532:0244"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "1532:0244"
+          ],
+          "transports": [
+            "usb"
+          ],
+          "linux": {
+            "kind": "interface",
+            "interface": 2,
+            "open_by_default": true
+          },
+          "level": "experimental",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
+          },
+          "note": "backlight brightness and one colour, not saved"
         }
       ]
     },

@@ -1843,6 +1843,11 @@
           "name": "Tartarus V2",
           "kind": "keyboard",
           "level": "supported"
+        },
+        {
+          "name": "Tartarus Pro",
+          "kind": "keyboard",
+          "level": "experimental"
         }
       ]
     },

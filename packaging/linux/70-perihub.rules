@@ -716,16 +716,19 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00de", ENV{ID_USB
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00df", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
 
 # Razer keyboards and keypads (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's
-# interface 3 (holds only the media keys, issue #24) and the Tartarus V2's interface 2 (mouse/scroll-wheel collection
-# and 90-byte feature report, no typed keys, issue #347). PeriHub also reads each keyboard node's report descriptor and
-# does not open one that carries typed keys. The receiver (02ba) belongs to the V4 Mini alone. The other Razer
-# keyboards are left out on Linux for now: on most of them the interface OpenRazer sends to also carries typed keys.
+# interface 3 (holds only the media keys, issue #24) and the Tartarus V2 and Tartarus Pro's interface 2
+# (mouse/scroll-wheel collection and 90-byte feature report, no typed keys, issues #347 and #663). PeriHub also reads
+# each keyboard node's report descriptor and does not open one that carries typed keys. The receiver (02ba) belongs to
+# the V4 Mini alone. The other Razer keyboards are left out on Linux for now: on most of them the interface OpenRazer
+# sends to also carries typed keys.
 # Razer BlackWidow V4 Mini HyperSpeed
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="02b9", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
 # Razer BlackWidow V4 Mini HyperSpeed (wireless)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="02ba", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
 # Razer Tartarus V2
 KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="022b", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Razer Tartarus Pro
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0244", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 
 # Glorious mice (experimental, untested; protocol from libratbag): only the ids that belong to
 # Glorious, not the generic SinoWealth ones, which other brands' devices share. No source names the
