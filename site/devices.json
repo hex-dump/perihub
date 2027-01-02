@@ -508,6 +508,21 @@
     {
       "family": "logitech-onboard",
       "brand": "Logitech",
+      "name": "PRO X1 SUPERSTRIKE",
+      "kind": "mouse",
+      "level": "by_memory_format",
+      "page": "devices/logitech-pro-x1-superstrike.html",
+      "usb_ids": [
+        "046d:c0b7"
+      ],
+      "wireless_id": "40cd",
+      "linux": {
+        "kind": "whole"
+      }
+    },
+    {
+      "family": "logitech-onboard",
+      "brand": "Logitech",
       "name": "G304 X LIGHTSPEED",
       "kind": "mouse",
       "level": "by_memory_format",

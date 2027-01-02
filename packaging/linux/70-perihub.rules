@@ -76,6 +76,8 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a0", TAG+="uacc
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09b", TAG+="uaccess"
 # Logitech PRO X2 SUPERSTRIKE
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a8", TAG+="uaccess"
+# Logitech PRO X1 SUPERSTRIKE
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0b7", TAG+="uaccess"
 # Logitech G304 X LIGHTSPEED
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a7", TAG+="uaccess"
 # Logitech G309 LIGHTSPEED

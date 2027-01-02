@@ -29,7 +29,7 @@
 Using a [G305](https://perihub.eu/devices.html#model-logitech-g305)? [See the DPI test before and after reconnecting](https://perihub.eu/guides.html#g305).
 
 - **Settings live in the device.** On Logitech G mice whose memory format is confirmed, profiles, DPI levels, buttons and macros are written into the mouse's memory and keep working with PeriHub closed, on any PC.
-- **Several brands in one app.** <!-- generated: count mouse+keyboard -->415<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->25<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
+- **Several brands in one app.** <!-- generated: count mouse+keyboard -->416<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands are recognized, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. <!-- generated: count supported -->25<!-- end generated --> are tested on real hardware, along with the Logitech G mice whose memory format was tested; the others are experimental or read-only until an owner sends a test report.
 - **Works offline.** No account required, no ads, no telemetry, no background service. MIT license.
 
 ## Tested on real hardware
@@ -69,7 +69,7 @@ Using a [G305](https://perihub.eu/devices.html#model-logitech-g305)? [See the DP
 
 The checks above are specific to the tested connection and features; a confirmed model is not a guarantee that every function or connection has been tested.
 
-In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->415<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/devices.html)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
+In all, PeriHub recognizes <!-- generated: count mouse+keyboard -->416<!-- end generated --> mice and keyboards from <!-- generated: brands mouse+keyboard -->19<!-- end generated --> brands, plus <!-- generated: count receiver -->10<!-- end generated --> wireless receivers. On <!-- generated: count mouse:experimental+keyboard:experimental -->285<!-- end generated --> of them settings can already be changed as an experimental feature, and <!-- generated: count read-only -->73<!-- end generated --> more are read: **[all devices and their status](https://perihub.eu/devices.html)**. One test report moves a model up for everyone: see [below](#help-test-your-device).
 
 ### Measured
 
@@ -133,7 +133,7 @@ The models tested on real hardware are in the [table at the top](#tested-on-real
 
 | Devices | Level and what PeriHub can do |
 |---|---|
-| <!-- generated: count logitech-onboard:by-memory-format -->32<!-- end generated --> more **Logitech G mice** (G Pro, G403, G703, G903, G305…) | Depends on the memory format each mouse reports: ✅ supported if that format was tested on another mouse, 🧪 experimental if PeriHub can write it but nobody has tried yet, 👁 read-only otherwise ([how it works](#logitech-mice-supported-by-memory-format)) |
+| <!-- generated: count logitech-onboard:by-memory-format -->33<!-- end generated --> more **Logitech G mice** (G Pro, G403, G703, G903, G305…) | Depends on the memory format each mouse reports: ✅ supported if that format was tested on another mouse, 🧪 experimental if PeriHub can write it but nobody has tried yet, 👁 read-only otherwise ([how it works](#logitech-mice-supported-by-memory-format)) |
 | Logitech devices on a **Logi Bolt** or **Unifying** receiver (MX Master, MX Anywhere, MX Keys…) | 🧪 Recognized by the features they report; the DPI of those without onboard memory can be changed, everything else is read |
 | **Logitech PRO K/DA** keyboard (Windows) | 🧪 Effects and colours of the keys and the logo, colours per key, polling rate, Fn inversion and startup effect, read back with an undo; the lighting can be saved in the keyboard at your own risk; the keys game mode turns off are only sent |
 | **Logitech G600** | 🧪 Read; DPI, polling rate and lighting of the profile in use can be saved at your own risk |
