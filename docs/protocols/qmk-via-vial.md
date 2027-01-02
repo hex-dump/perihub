@@ -180,6 +180,17 @@ byte 1 the VialRGB value, arguments from byte 2.
 
 ## Reports from real keyboards
 
+- **HS R87Pro (`342d:e48e`, issue #678, PeriHub 0.21.0, Windows x86_64):** VIA protocol `000c` (12), 5 layers,
+  16 macros. Answered both channel `03` (RGB matrix: brightness `ff` / 100 %, effect `01`, speed `ff` / 255 of 255,
+  colour `d3 da` / `#f325ff`) and channel `02` (RGB light: brightness `ff` / 100 %, effect `01`, speed `00` / 0 of
+  255, colour `c8 ff` / `#af00ff`); channel `05` answered `ff` (not handled). In the save test (Per-key RGB
+  brightness 100 % -> 90 %), `write_roundtrip`, `found_again`, `restored` and `undo_restored` passed, while
+  `kept_after_replug` failed (read back 100 %). PeriHub logged `ok` for setting Per-key RGB brightness, `09 03` and
+  `09 02` (both answered with byte 0 = `09`); it sends `09` for every discovered channel even when only one changed,
+  and whether `09 02` interfered or the firmware resets brightness on replug is not yet known. After replug, the
+  write log showed `HS keyboard` instead of `HS R87Pro` (in `qmk::names`, that happens only when the product string
+  is missing or empty while the manufacturer string is `HS`). Replayed by
+  `crates/perihub-core/tests/fixtures/transcripts/via-hs-r87pro.json`.
 - **Royal Kludge R75 (`342d:e483`, issue #581, PeriHub 0.19.0, Linux x86_64):** VIA protocol `000c` (12), 5 layers,
   16 macros. Answered channel `03` (RGB matrix): brightness `fd` (latest reading `fb`, both shown as 100 %), effect
   `12` (18), speed `40` (64 of 255), colour `00 ff` (`#ff0000`); channels `02` and `05` answered `ff` (not handled).

@@ -1,0 +1,69 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "342d",
+    "product_id": "e48e",
+    "name": "HS R87Pro"
+  },
+  "family": "peripheral",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.21.0 on windows x86_64",
+  "source": "issue #678",
+  "notes": [
+    "HS R87Pro (342d:e48e), VIA protocol 12, 5 layers, 16 macros, Windows x86_64, PeriHub 0.21.0.",
+    "Answers both RGB matrix channel 03 (brightness 255/100 %, effect 1, speed 255, hue 211/d3, sat 218/da, #f325ff) and RGB light channel 02 (brightness 255/100 %, effect 1, speed 0, hue 200/c8, sat 255/ff, #af00ff); channel 05 answered unhandled (ff).",
+    "Save test on Per-key RGB brightness (100 % -> 90 %): write_roundtrip, found_again, restored and undo_restored passed; kept_after_replug failed (read back 100 %). Write log recorded ok for set per-key RGB brightness, store the per-key RGB (09 03) and store the RGB light (09 02) before replug, on retry after replug and on undo. After replug, the write log name changed from HS R87Pro to HS keyboard."
+  ],
+  "expect": {
+    "firmware": "VIA protocol 12, 5 layers, 16 macros",
+    "readable": true,
+    "editable": true,
+    "settings": {
+      "leds": [
+        {
+          "mode": 1,
+          "brightness": 100,
+          "color": "#f325ff"
+        },
+        {
+          "mode": 1,
+          "brightness": 100,
+          "color": "#af00ff"
+        }
+      ],
+      "options": {
+        "rgb_matrix_speed": 255,
+        "rgblight_speed": 0
+      }
+    },
+    "details": [],
+    "problem": null
+  },
+  "events": [
+    {"op":"write","data":"00 01","len":33},
+    {"op":"read","data":"01 00 0c","len":32},
+    {"op":"write","data":"00 11","len":33},
+    {"op":"read","data":"11 05","len":32},
+    {"op":"write","data":"00 0c","len":33},
+    {"op":"read","data":"0c 10","len":32},
+    {"op":"write","data":"00 08 03 01","len":33},
+    {"op":"read","data":"08 03 01 ff","len":32},
+    {"op":"write","data":"00 08 03 02","len":33},
+    {"op":"read","data":"08 03 02 01","len":32},
+    {"op":"write","data":"00 08 03 03","len":33},
+    {"op":"read","data":"08 03 03 ff","len":32},
+    {"op":"write","data":"00 08 03 04","len":33},
+    {"op":"read","data":"08 03 04 d3 da","len":32},
+    {"op":"write","data":"00 08 02 01","len":33},
+    {"op":"read","data":"08 02 01 ff","len":32},
+    {"op":"write","data":"00 08 02 02","len":33},
+    {"op":"read","data":"08 02 02 01","len":32},
+    {"op":"write","data":"00 08 02 03","len":33},
+    {"op":"read","data":"08 02 03","len":32},
+    {"op":"write","data":"00 08 02 04","len":33},
+    {"op":"read","data":"08 02 04 c8 ff","len":32},
+    {"op":"write","data":"00 08 05 01","len":33},
+    {"op":"read","data":"ff 05 01","len":32}
+  ]
+}
