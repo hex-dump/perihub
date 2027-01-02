@@ -44,9 +44,18 @@ In the Windows report **(G910)**, interface 1 lists `000c/0001` (consumer keys, 
 out). Windows exposes each collection as its own path, so PeriHub opens `0602` for requests and `0604` for per-key
 frames and replies.
 
-No Linux report descriptor has been submitted for `046d:c335` yet. Because interface 1 uses the same `ff43` layout as
-the G815 and PRO K/DA, which both carry keyboard input on interface 1, PeriHub keeps `046d:c335` closed on Linux
-(`CLOSED_ON_LINUX` in `hidpp/direct.rs`, `opened_on_linux` false) and leaves it out of the udev rule.
+In the Linux test report ([issue #679](https://github.com/hex-dump/perihub/issues/679), PeriHub 0.21.0, Linux x86_64),
+the system report descriptors confirm that interface 1 carries keyboard typing alongside the HID++ collections (and
+its interface 1 descriptor is byte-for-byte identical to the PRO K/DA `046d:c339`):
+
+- `interface 0`: `0001/0006` (keyboard); hex
+  `05010906a101050719e029e71500250175019508810295017508810195037501050819012903910295057501910195067508150026ff00050719002aff008100c0`
+- `interface 1`: `0001/0006` (20-byte NKRO keyboard, report id `01`), `000c/0001` (consumer keys, id `02`), `ff43/0602`
+  (HID++ long, id `11`), `ff43/0604` (HID++ very long, id `12`); hex
+  `05010906a1010507190029e7150026e7007508951485018100c0050c0901a1018502150025017501950709b509b609b709cd09e909ea09e2810295018101c00643ff0a0206a101851175089513150026ff000902810009029100c00643ff0a0406a10185127508953f150026ff000904810009049100c0`
+
+Because interface 1 shares one hidraw node with keyboard input, PeriHub refused to open `046d:c335` on Linux (0 writes),
+keeps it in `CLOSED_ON_LINUX` in `hidpp/direct.rs` (`opened_on_linux` false), and leaves it out of the udev rule.
 
 ## Feature table
 
@@ -148,4 +157,3 @@ the PRO K/DA did) is **unconfirmed** until tested on hardware.
   `0004` LEDs this unit reports.
 - Polling rate (`0x8060` at `0b`) and game mode key disabling (`0x4522` at `03`) changes.
 - Whether the 2 ms pause after writes prevents firmware hangs during multi-packet per-key updates.
-- Linux interface 1 report descriptor (to confirm typing shares the interface).

@@ -332,9 +332,9 @@ const CLOSED_ON_LINUX: &[DirectModel] = &[
         bluetooth: false,
         drive: false,
     },
-    // Issue #374 (Windows): interface 1 carries consumer keys (000c/0001) and both HID++ collections (ff43/0602 id 11,
-    // ff43/0604 id 12), the same layout as the G815 and PRO K/DA. No Linux descriptor has shown yet whether it also
-    // carries typing, so it is taken to.
+    // Issue #374 (Windows) and issue #679 (Linux): interface 1 carries a 20-byte NKRO keyboard collection (0001/0006
+    // id 01), consumer keys (000c/0001 id 02) and both HID++ collections (ff43/0602 id 11, ff43/0604 id 12),
+    // byte-for-byte identical to the PRO K/DA (046d:c339).
     DirectModel {
         product_id: 0xC335,
         name: "G910",
@@ -1020,13 +1020,13 @@ mod tests {
         // Linux descriptor confirms wired G915 (046d:c33e) interface 2 carries only HID++ (ff00), no typing.
         let g915 = find(0xC33E).unwrap();
         assert_eq!((g915.interface, g915.typing, g915.bluetooth, g915.drive), (2, false, false, true));
-        // Issue #374: the G910 has the K/DA's driver now, and is closed on Linux as it is.
+        // Issues #374 and #679: the G910 has the K/DA's driver now, and its Linux descriptor confirms typing on interface 1.
         assert_eq!(find(0xC335).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
     }
 
     #[test]
     fn mixed_keyboard_interfaces_stay_closed_even_with_a_partial_listing() {
-        // Interface 1 descriptors from the Linux reports in #212 and #40.
+        // Interface 1 descriptors from the Linux reports in #212, #40 and #679.
         for (model, hex, collections) in [
             (
                 find(0xC33F).unwrap(),
@@ -1035,6 +1035,11 @@ mod tests {
             ),
             (
                 CLOSED_ON_LINUX.iter().find(|m| m.product_id == 0xC339).unwrap(),
+                "05010906a1010507190029e7150026e7007508951485018100c0050c0901a1018502150025017501950709b509b609b709cd09e909ea09e2810295018101c00643ff0a0206a101851175089513150026ff000902810009029100c00643ff0a0406a10185127508953f150026ff000904810009049100c0",
+                "0001/0006 (keyboard), 000c/0001, ff43/0602, ff43/0604",
+            ),
+            (
+                CLOSED_ON_LINUX.iter().find(|m| m.product_id == 0xC335).unwrap(),
                 "05010906a1010507190029e7150026e7007508951485018100c0050c0901a1018502150025017501950709b509b609b709cd09e909ea09e2810295018101c00643ff0a0206a101851175089513150026ff000902810009029100c00643ff0a0406a10185127508953f150026ff000904810009049100c0",
                 "0001/0006 (keyboard), 000c/0001, ff43/0602, ff43/0604",
             ),
