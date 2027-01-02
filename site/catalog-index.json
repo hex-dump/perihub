@@ -11700,7 +11700,7 @@
       "kind": "mouse",
       "family": "razer",
       "page": "devices/razer-deathadder-v2.html",
-      "level": "experimental",
+      "level": "supported",
       "ids": [
         "1532:0084"
       ],
@@ -11717,9 +11717,16 @@
             "interface": 0,
             "open_by_default": true
           },
-          "level": "experimental",
+          "level": "supported",
+          "confirmed_by": {
+            "login": "David06110",
+            "issue": 627,
+            "confirmed_ids": [
+              "1532:0084"
+            ]
+          },
           "feature_evidence": {
-            "read": "supported_by_driver",
+            "read": "confirmed",
             "write_observed": "unknown",
             "readback": "unknown",
             "persistence_after_replug": "unknown",

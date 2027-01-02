@@ -9,6 +9,7 @@ GitHub are made from them (python3 tools/release.py notes X.Y.Z); CI checks the 
 ### New devices
 - SteelSeries Rival 3 Wireless Gen 2 confirmed on real hardware by a tester ([#590](https://github.com/hex-dump/perihub/issues/590)): now supported.
 - **Logitech PRO X1 SUPERSTRIKE, read-only** ([#654](https://github.com/hex-dump/perihub/issues/654)): a tester's report showed the PRO X1 SUPERSTRIKE (wireless id `40cd` behind a `c547` receiver, cable id `c0b7` reported in `0x0003`, not yet tested on a cable or on Linux) as an unknown device, so PeriHub listed its features but could not read its active DPI, polling rate in use, or onboard profile sectors. It is now a known model, kept strictly read-only because it reports **profile format 8** (16 sectors of 255 bytes, 5 profiles, 1 factory, 5 buttons), whose layout is not documented yet. PeriHub reads its `0x2202` DPI (100 to 25600, step 50) and active DPI, `0x8061` polling rates (125 to 1000 Hz through the receiver) and active rate, battery (`0x1004`), and records profile 1 and factory profile 1 read-only for the next test report. Saving and onboard mode switching stay off. The report is kept as the replay test `logitech-pro-x1-superstrike-receiver.json`.
+- Razer DeathAdder V2 confirmed on real hardware by a tester ([#627](https://github.com/hex-dump/perihub/issues/627)): now supported.
 - Razer Basilisk V3 35K confirmed on real hardware by a tester ([#662](https://github.com/hex-dump/perihub/issues/662)): now supported.
 
 ### Added
