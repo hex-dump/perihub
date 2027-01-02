@@ -107,11 +107,16 @@ impl Identification {
 }
 
 #[derive(Default)]
-pub struct SinowealthKeyboard10c;
+pub struct SinowealthKeyboard10c {
+    /// Cached once the keyboard returns a valid identification: the model id does not change while plugged in, and
+    /// re-sending `06 82 ...` on every 5-second refresh triggers flaky answers (report id `0x03`, issue #610) and
+    /// Windows `IOCTL_HID_GET_FEATURE` errors (`0x0000001F`) that would overwrite the details with "no answer yet".
+    identified: Option<Identification>,
+}
 
 impl SinowealthKeyboard10c {
     pub fn new() -> Self {
-        Self
+        Self::default()
     }
 }
 
@@ -134,6 +139,9 @@ impl Driver for SinowealthKeyboard10c {
 
     fn read(&mut self, io: &mut Io) -> Result<Reading> {
         io.forbid_changes();
+        if let Some(id) = self.identified {
+            return Ok(Reading { details: id.details(), ..Default::default() });
+        }
         let declared = io.report_descriptor().ok().and_then(|d| declared_length(&d));
         if declared != Some(LENGTH) {
             let why = match declared {
@@ -158,7 +166,10 @@ impl Driver for SinowealthKeyboard10c {
             let mut answer = [0u8; LENGTH];
             match io.read_numbered(REPORT_ID, &mut answer) {
                 Ok(n) if n == RESPONSE_LENGTH || n == LENGTH => match Identification::parse(&answer[..n]) {
-                    Some(id) => return Ok(Reading { details: id.details(), ..Default::default() }),
+                    Some(id) => {
+                        self.identified = Some(id);
+                        return Ok(Reading { details: id.details(), ..Default::default() });
+                    }
                     None => refused = None,
                 },
                 Ok(_) => refused = None,
@@ -339,6 +350,44 @@ mod tests {
             [("Model ID".into(), "0x41".into()), ("Detected model".into(), "unknown (0x41)".into())]
         );
         assert_eq!(log.lock().unwrap().1, [REPORT_ID]);
+    }
+
+    #[test]
+    fn valid_identification_is_cached_and_not_overwritten_by_later_read_errors() {
+        let short = [0x06, 0x82, 0x01, 0x00, 0x01, 0x00, 0x06, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x41];
+        let (hid, log) = keyboard(VENDOR_06, move |attempt| (attempt == 0).then(|| short.to_vec()));
+        let mut task = open(&hid);
+        let expected = [("Model ID".into(), "0x41".into()), ("Detected model".into(), "unknown (0x41)".into())];
+        assert_eq!(task.info.details, expected);
+        assert_eq!(log.lock().unwrap().0.len(), 1);
+        assert_eq!(log.lock().unwrap().1, [REPORT_ID]);
+
+        // Subsequent refreshes must not re-query the keyboard or erase Model ID with "no answer yet".
+        let refreshed = task.info().unwrap();
+        assert_eq!(refreshed.problem, None);
+        assert_eq!(refreshed.details, expected);
+        assert_eq!(log.lock().unwrap().0.len(), 1);
+        assert_eq!(log.lock().unwrap().1, [REPORT_ID]);
+    }
+
+    #[test]
+    fn failed_initial_read_retries_until_identified_then_stops() {
+        let short = [0x06, 0x82, 0x01, 0x00, 0x01, 0x00, 0x06, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x41];
+        let (hid, log) = keyboard(VENDOR_06, move |attempt| (attempt == TRIES as usize).then(|| short.to_vec()));
+        let mut task = open(&hid);
+        assert!(task.info.details[0].1.starts_with("no answer yet"), "{:?}", task.info.details);
+        assert_eq!(log.lock().unwrap().1.len(), TRIES as usize);
+
+        let expected = [("Model ID".into(), "0x41".into()), ("Detected model".into(), "unknown (0x41)".into())];
+        let recovered = task.info().unwrap();
+        assert_eq!(recovered.problem, None);
+        assert_eq!(recovered.details, expected);
+        assert_eq!(log.lock().unwrap().1.len(), TRIES as usize + 1);
+
+        // Once recovered, further refreshes stop querying the keyboard.
+        let stable = task.info().unwrap();
+        assert_eq!(stable.details, expected);
+        assert_eq!(log.lock().unwrap().1.len(), TRIES as usize + 1);
     }
 
     #[test]

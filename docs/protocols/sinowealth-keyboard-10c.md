@@ -107,8 +107,12 @@ in all six reads), while `aula-rgb-controller` saw `03 00 00 00 03 66` on an AUL
    feature report `0x06` into a 520-byte buffer. Retries up to 3 times (after 120 and 240 ms) if the keyboard refuses or
    gives an unexpected answer.
 3. If the answer is 14 or 520 bytes and matches the shape above, shows the `Model ID` in hex and either the matching
-   model name or `unknown (0x..)` as read-only details. Otherwise PeriHub reports "unexpected answer" and shows no
-   values.
+   model name or `unknown (0x..)` as read-only details, and keeps that identification for the rest of the connection
+   without re-sending `06 82 01 00 01 00 06` on subsequent 5-second refreshes. Previously, repeating the query on every
+   refresh provoked flaky replies (such as report id `0x03`) and Windows `IOCTL_HID_GET_FEATURE` errors
+   (`DeviceIoControl: 0x0000001F` on the ZIFRIEND ZT98 in issue #610) that overwrote the details with "no answer yet".
+   If the initial read fails, PeriHub keeps retrying on subsequent refreshes until it receives one valid answer.
+   Otherwise, on an unexpected answer, PeriHub reports "unexpected answer" and shows no values.
 
 The driver's `commands()` list contains only the `06 82 01 00 01 00 06` read command (`Effect::Read`). No write command
 may leave PeriHub.
