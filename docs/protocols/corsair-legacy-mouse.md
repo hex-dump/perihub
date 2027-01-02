@@ -186,6 +186,13 @@ polling changes and profile saving out until a complete untruncated capture conf
   or cycled with iCUE, and the #601 capture shows iCUE sending a mouse-specific `07 40 11` button input table after
   `07 04 02`.
 
+In the Windows test report [#653](https://github.com/hex-dump/perihub/issues/653) (PeriHub 0.21.0, Windows x86_64),
+interface 1 exposed the same `ffc2/0004` descriptor as #601, `SET_REPORT feature` `00 0e 01` (65 bytes) succeeded,
+`GET_REPORT feature` failed with a Windows HID error (not recorded in the transcript because failed `get_feature` calls
+are omitted, and hidden in 0.21.0 because `info.raw` is suppressed when a transcript is present), and the fallback
+`write` `00 0e 01` on interface 1 received no interrupt reply. PeriHub now surfaces the feature-report `hidapi` error
+in `Reading::details` (`Feature report error`) whenever the fallback also times out.
+
 ## What #318 showed
 
 A tester's mouse (firmware 3.04, iCUE installed) answered PeriHub's mode-`01` reads with the stage in use `01`, the mask `0f`, and DPI
