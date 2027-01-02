@@ -62,6 +62,8 @@ export default {
   "devices.corsair.summaryTested": "PeriHub cihazı okur. Değişiklikler hâlâ deneyseldir.",
   "devices.corsair.taking": "Aydınlatmanın denetimi alınıyor…",
   "devices.corsair.testedBody": "PeriHub cihazı okur ve kendiliğinden hiçbir şeyi değiştirmez. Aşağıda gösterilen ayar veya aydınlatma denetimleri hâlâ deneyseldir. Gördükleriniz {noun} ayarlarıyla uyuşmuyorsa lütfen bir test raporu gönderin.",
+  "devices.corsair.tournamentLighting": "Fiziksel Turnuva Anahtarı açıkken (mod 7) PeriHub {noun} cihazını salt okunur tutar. Deneysel aydınlatmayı denemek için anahtarı kapatıp cihazı yeniden takın.",
+  "devices.corsair.tournamentMode": "{noun}, mod 7 bildirdi; bu durum K70 RGB TKL modelinde fiziksel Turnuva Anahtarının açık olduğu anlamına gelir. Anahtarı kapatıp cihazı yeniden takana kadar ayarlar salt okunur kalır ve bazı bilgiler okunamaz.",
   "devices.corsair.try": "Deneysel aydınlatmayı dene…",
   "devices.corsair.turnOff": "Kapat",
   "devices.corsair.turnOffTray": "Deneysel aydınlatmayı kapat",

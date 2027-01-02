@@ -69,6 +69,11 @@ pub trait Driver: Send {
     /// Stores the settings in the device's memory, on devices that can.
     fn save(&mut self, io: &mut Io) -> Result<()>;
     fn can_save(&self) -> bool;
+    /// `can_save` covers only a separate memory-only setting (such as a keyboard's startup effect), not DPI,
+    /// brightness or polling rate.
+    fn save_partial(&self) -> bool {
+        false
+    }
     /// Every change stays in the device's memory by itself (no separate save).
     fn changes_stay(&self) -> bool {
         false
@@ -228,6 +233,9 @@ pub struct PeripheralTask {
     /// When a device just taken over is given back, unless the user keeps it.
     confirm_by: Option<Instant>,
     last_programs_check: Instant,
+    /// Extra read-only diagnostic summary of HID collections seen when opening a split-collection
+    /// device, included under `info.details` while `info.problem` is set.
+    collections_note: Option<String>,
     /// Finds the other programs that drive a device this driver takes over; tests replace it.
     programs: fn() -> Vec<&'static str>,
 }
@@ -300,6 +308,7 @@ impl PeripheralTask {
             sent: Vec::new(),
             editable: false,
             can_save: driver.can_save(),
+            save_partial: driver.save_partial(),
             changes_stay: driver.changes_stay(),
             problem: None,
             pending_undo: false,
@@ -328,6 +337,7 @@ impl PeripheralTask {
             histories: BTreeMap::new(),
             confirm_by: None,
             last_programs_check: Instant::now(),
+            collections_note: None,
             programs: if cfg!(test) { Vec::new } else { crate::conflicts::corsair_programs_running },
         };
         task.take(reading);
@@ -349,6 +359,24 @@ impl PeripheralTask {
         task.in_memory.clear();
         task.note_memory();
         Ok(task)
+    }
+
+    /// Attaches a read-only HID collections diagnostic note shown under `info.details` while
+    /// `info.problem` is set (for example, when a split-collection SinoWealth mouse fails to pair
+    /// on Windows).
+    pub fn with_collections_note(mut self, note: Option<String>) -> Self {
+        self.collections_note = note;
+        self.append_collections_note();
+        self
+    }
+
+    fn append_collections_note(&mut self) {
+        if self.info.problem.is_some()
+            && let Some(note) = &self.collections_note
+            && !self.info.details.iter().any(|(k, _)| k == "HID collections")
+        {
+            self.info.details.push(("HID collections".into(), note.clone()));
+        }
     }
 
     /// Keeps what was read. Something that did not look as documented ends the changes for good.
@@ -382,6 +410,7 @@ impl PeripheralTask {
         self.info.sent = self.driver.sent();
         self.info.layout = reading.layout;
         self.info.problem = reading.problem.or(self.info.problem.take());
+        self.append_collections_note();
         self.info.editable = self.io.changes_allowed() && !reading.waiting;
         self.info.profiles = self.driver.profiles();
         // A reading that asked nothing (a device taken over is not asked again) leaves what was there.

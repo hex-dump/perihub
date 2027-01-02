@@ -479,6 +479,10 @@ pub struct PeripheralInfo {
     pub editable: bool,
     /// The device has a command that stores the settings in its memory.
     pub can_save: bool,
+    /// `can_save` applies only to a separate memory-only setting (such as a keyboard's startup effect), not to
+    /// general settings like DPI, brightness or polling rate.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub save_partial: bool,
     pub problem: Option<String>,
     /// A change was neither kept nor undone, and this connection could not undo it.
     pub pending_undo: bool,

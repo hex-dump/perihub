@@ -166,6 +166,27 @@ describe("a Corsair mouse", () => {
     expect(document.body.textContent).not.toContain("if you turn it on below");
   });
 
+  it("explains Tournament Switch mode 7 and keeps the keyboard read-only", async () => {
+    const tkl = {
+      ...info,
+      product_id: 0x1b73,
+      model: "K70 RGB TKL",
+      kind: "keyboard" as const,
+      dpi: null,
+      leds: 130,
+      mode: 7,
+      firmware: null,
+      polling_hz: null,
+      read_only: true,
+    };
+    render(CorsairDevice, { props: { info: tkl, error: null } });
+    await wait(0);
+    expect(screen.getByText("Read-only")).toBeTruthy();
+    expect(screen.getByText(/reported mode 7, which on the K70 RGB TKL means the physical Tournament Switch is on/)).toBeTruthy();
+    expect(screen.getByText(/keeps the keyboard read-only while the physical Tournament Switch is on/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try experimental lighting…" })).toBeNull();
+  });
+
   it("talks about keys on a keyboard", async () => {
     render(CorsairDevice, { props: { info: { ...info, model: "K70 CORE RGB", kind: "keyboard", dpi: null }, error: null } });
     await fireEvent.click(screen.getByRole("button", { name: "Try experimental lighting…" }));

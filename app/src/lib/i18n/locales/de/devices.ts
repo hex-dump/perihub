@@ -62,6 +62,8 @@ export default {
   "devices.corsair.summaryTested": "PeriHub liest das Gerät aus; Änderungen bleiben experimentell.",
   "devices.corsair.taking": "Beleuchtungssteuerung wird übernommen…",
   "devices.corsair.testedBody": "PeriHub liest das Gerät aus und ändert von sich aus nichts; alle unten angezeigten Einstellungs- oder Beleuchtungssteuerungen bleiben experimentell. Wenn etwas nicht zu deiner {noun} passt, sende bitte einen Testbericht.",
+  "devices.corsair.tournamentLighting": "PeriHub hält die {noun} im schreibgeschützten Modus, solange der physische Turnierschalter aktiviert ist (Modus 7). Schalte ihn aus und stecke das Gerät neu ein, um die experimentelle Beleuchtung zu testen.",
+  "devices.corsair.tournamentMode": "Die {noun} hat Modus 7 gemeldet, was bei der K70 RGB TKL bedeutet, dass der physische Turnierschalter aktiviert ist. Einstellungen bleiben schreibgeschützt und einige Angaben können nicht gelesen werden, bis du ihn ausschaltest und das Gerät neu einsteckst.",
   "devices.corsair.try": "Experimentelle Beleuchtung ausprobieren…",
   "devices.corsair.turnOff": "Ausschalten",
   "devices.corsair.turnOffTray": "Experimentelle Beleuchtung ausschalten",

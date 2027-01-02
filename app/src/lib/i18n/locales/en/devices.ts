@@ -75,6 +75,8 @@ export default {
   "devices.corsair.summaryTested": "PeriHub reads it; changes remain experimental.",
   "devices.corsair.taking": "Taking control of the lighting…",
   "devices.corsair.testedBody": "PeriHub reads it and changes nothing on its own; any settings or lighting controls shown below remain experimental. If something does not match your {noun}, please send a test report.",
+  "devices.corsair.tournamentLighting": "PeriHub keeps the {noun} read-only while the physical Tournament Switch is on (mode 7). Turn it off and replug to try experimental lighting.",
+  "devices.corsair.tournamentMode": "The {noun} reported mode 7, which on the K70 RGB TKL means the physical Tournament Switch is on. Settings stay read-only and some details cannot be read until you turn it off and replug.",
   "devices.corsair.try": "Try experimental lighting…",
   "devices.corsair.turnOff": "Turn off",
   "devices.corsair.turnOffTray": "Turn off experimental lighting",

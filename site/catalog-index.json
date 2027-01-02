@@ -2,9 +2,9 @@
   "schema_version": 1,
   "about": "Unified PeriHub device catalog search index, generated from the driver tables (cargo xtask index).",
   "counts": {
-    "models": 425,
-    "records": 461,
-    "usb_ids": 514,
+    "models": 426,
+    "records": 462,
+    "usb_ids": 515,
     "brands": 19
   },
   "models": [
@@ -8170,6 +8170,50 @@
             "readback": "not_applicable",
             "persistence_after_replug": "not_applicable",
             "restore": "not_applicable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "logitech-pro-x1-superstrike",
+      "brand": "Logitech",
+      "name": "PRO X1 SUPERSTRIKE",
+      "full_name": "Logitech PRO X1 SUPERSTRIKE",
+      "aliases": [
+        "Logitech PRO X1 SUPERSTRIKE LIGHTSPEED",
+        "PRO X1 SUPERSTRIKE LIGHTSPEED",
+        "PROX1SUPERSTRIKE"
+      ],
+      "kind": "mouse",
+      "family": "logitech-onboard",
+      "page": "devices/logitech-pro-x1-superstrike.html",
+      "level": "by_memory_format",
+      "ids": [
+        "046d:40cd",
+        "046d:c0b7",
+        "40cd"
+      ],
+      "variants": [
+        {
+          "usb_ids": [
+            "046d:c0b7"
+          ],
+          "wireless_id": "40cd",
+          "transports": [
+            "lightspeed_receiver",
+            "usb"
+          ],
+          "linux": {
+            "kind": "whole",
+            "open_by_default": true
+          },
+          "level": "by_memory_format",
+          "feature_evidence": {
+            "read": "supported_by_driver",
+            "write_observed": "unknown",
+            "readback": "unknown",
+            "persistence_after_replug": "unknown",
+            "restore": "unknown"
           }
         }
       ]

@@ -88,7 +88,16 @@ Issue #374 reports **(G910)**:
 - Zone 1 at location 2 (logo): effect ids `0`, `1`, `10`, `3`.
 
 The direct-device read in PeriHub 0.18.1 did not print `0x8070`'s `nv_caps` or `ext_caps`, so whether this G910
-supports reading the active effect or saved effect via function 14 is **unconfirmed**:
+supports reading the active effect or saved effect via function 14 was unconfirmed until [issue #660](https://github.com/hex-dump/perihub/issues/660)
+(Windows, PeriHub 0.21.0, same firmware U1 06.02.0007 / BOT 14.00.0007, layout `0x4540 = 01` US ANSI, 120 LEDs read,
+`0x8060 = 01` / 1000 Hz confirmed by the tester). On that unit, `0x8070` function 0 answered `02 00 01`
+(`nv_caps = 0001`, `ext_caps = 0000`) and function 4 `00 01` answered `01` (startup effect On), so zone effects are not
+readable via function 14 and PeriHub falls back to `blind_lighting` and `startup_alone`
+(`crates/perihub-core/tests/fixtures/transcripts/logitech-g910-orion-spectrum.json` replays it). Because `cannot_save`
+refuses saving anything except the startup effect alone when `startup_alone` is active, `PeripheralInfo::save_partial`
+marks this so **Test my device** tests polling rate in RAM (`save: false`) instead of trying to save it to memory.
+
+The driver handles both possibilities:
 
 - **If `ext_caps & 0x0001` is set and function 14 answers for persistence 0 (RAM) and 1 (saved)**: PeriHub shows the
   current zone effects, **Apply** sets them in RAM (persistence `0`), and **Save to memory** (behind No warranty,

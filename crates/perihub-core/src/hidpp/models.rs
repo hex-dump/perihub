@@ -100,6 +100,10 @@ pub const MODELS: &[MouseModel] = &[
     // which PeriHub only reads. Its device info (0x0003) gives both its wireless id 0x40BD and its cable id
     // 0xC0A8 (not yet tested on a cable or on Linux).
     wireless(0xC0A8, 0x40BD, "PRO X2 SUPERSTRIKE"),
+    // Issue #654: the PRO X1 SUPERSTRIKE through a c547 receiver, profile format 8 (layout not known yet),
+    // which PeriHub only reads. Its device info (0x0003) gives both its wireless id 0x40CD and its cable id
+    // 0xC0B7 (not yet tested on a cable or on Linux).
+    wireless(0xC0B7, 0x40CD, "PRO X1 SUPERSTRIKE"),
     // Issue #353: the G304 X LIGHTSPEED through a c547 receiver, profile format 7 as the three above, which
     // PeriHub only reads. Its device info (0x0003) gives both its wireless id 0x40BC and its cable id 0xC0A7.
     wireless(0xC0A7, 0x40BC, "G304 X LIGHTSPEED"),
@@ -160,6 +164,8 @@ mod tests {
         assert_eq!(find_wireless(0x40A9).unwrap().name, "PRO X 2");
         assert_eq!(find_wireless(0x40BD).unwrap().name, "PRO X2 SUPERSTRIKE");
         assert_eq!(find(0xC0A8).unwrap().name, "PRO X2 SUPERSTRIKE");
+        assert_eq!(find_wireless(0x40CD).unwrap().name, "PRO X1 SUPERSTRIKE");
+        assert_eq!(find(0xC0B7).unwrap().name, "PRO X1 SUPERSTRIKE");
         assert_eq!(find_wireless(0x40BC).unwrap().name, "G304 X LIGHTSPEED");
         assert_eq!(find(0xC0A7).unwrap().name, "G304 X LIGHTSPEED");
         // Issue #338: read from a mouse behind a c53a receiver.

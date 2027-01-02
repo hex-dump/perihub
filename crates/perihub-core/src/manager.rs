@@ -342,8 +342,119 @@ fn take_collection_pair<T>(mut items: Vec<T>, main: usize, second: Option<usize>
     (first, other)
 }
 
-/// Main HID collection and optional second collection for a peripheral with split Windows collections.
-type HidPair = (Box<dyn peripheral::Hid>, Option<Box<dyn peripheral::Hid>>);
+/// Main HID collection, optional second collection, and optional read-only diagnostic note for a
+/// peripheral with split Windows collections.
+struct SplitOpen {
+    main: Box<dyn peripheral::Hid>,
+    second: Option<Box<dyn peripheral::Hid>>,
+    note: Option<String>,
+}
+
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SiblingStatus {
+    Main { container: &'static str, desc: String },
+    Candidate { open: std::result::Result<(), String>, container: &'static str, desc: Option<String> },
+    OtherPage,
+    OtherInterface,
+}
+
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CollectionDiag {
+    interface: i32,
+    usage_page: u16,
+    usage: u16,
+    status: SiblingStatus,
+}
+
+#[cfg(any(windows, test))]
+fn container_state(id: Option<u128>) -> &'static str {
+    match id {
+        None => "none",
+        Some(0) => "zero",
+        Some(_) => "ok",
+    }
+}
+
+#[cfg(any(windows, test))]
+fn container_match(first: Option<u128>, other: Option<u128>) -> &'static str {
+    if same_container(first, other) {
+        "same"
+    } else if other == Some(0) {
+        "zero"
+    } else if other.is_none() {
+        "none"
+    } else if first.is_some_and(|id| id != 0) {
+        "diff"
+    } else {
+        "ok"
+    }
+}
+
+#[cfg(any(windows, test))]
+fn compact_error(s: &str) -> String {
+    let clean = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    const MAX: usize = 80;
+    if clean.chars().count() <= MAX {
+        clean
+    } else {
+        let mut out: String = clean.chars().take(MAX).collect();
+        out.push_str("...");
+        out
+    }
+}
+
+#[cfg(any(windows, test))]
+fn summarize_descriptor_reports(descriptor: std::result::Result<&[u8], &str>) -> String {
+    let bytes = match descriptor {
+        Ok(b) => b,
+        Err(e) => return format!("err({})", compact_error(e)),
+    };
+    let Some(collections) = crate::hid_descriptor::summarize(bytes) else {
+        return format!("unparsed:{}b", bytes.len());
+    };
+    let mut parts = Vec::new();
+    for report in collections.iter().flat_map(|c| &c.reports) {
+        let mut kinds = Vec::new();
+        if report.input > 0 {
+            kinds.push(format!("i{}", report.input));
+        }
+        if report.output > 0 {
+            kinds.push(format!("o{}", report.output));
+        }
+        if report.feature > 0 {
+            kinds.push(format!("f{}", report.feature));
+        }
+        parts.push(format!("id{}:{}", report.id, kinds.join("/")));
+    }
+    if parts.is_empty() { "none".into() } else { parts.join(",") }
+}
+
+#[cfg(any(windows, test))]
+fn format_collection_diag(entries: &[CollectionDiag]) -> String {
+    entries
+        .iter()
+        .map(|entry| {
+            let head = format!("if={} {:04x}/{:04x}", entry.interface, entry.usage_page, entry.usage);
+            match &entry.status {
+                SiblingStatus::Main { container, desc } => {
+                    format!("{head} (main, container={container}, desc={desc})")
+                }
+                SiblingStatus::Candidate { open: Err(err), .. } => {
+                    format!("{head} (open_err={})", compact_error(err))
+                }
+                SiblingStatus::Candidate { open: Ok(()), container, desc } => match desc {
+                    Some(desc) => format!("{head} (container={container}, desc={desc})"),
+                    None => format!("{head} (container={container})"),
+                },
+                SiblingStatus::OtherPage => format!("{head} (other-page)"),
+                SiblingStatus::OtherInterface => format!("{head} (other-if)"),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
 
 /// `first`, opened from `device`, and the other collections of the same usage page and interface of the same unit: on
 /// Windows each top-level collection has a path of its own.
@@ -404,29 +515,109 @@ fn open_sinowealth_keyboard(
 /// `0xFF00` collections into separate paths (Windows), opens them, reads each one's report
 /// descriptor to tell which holds the commands (report 5) and which holds the configuration block
 /// (one of the reports `config`), and returns `(commands, Some(config))` when they differ.
-fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo, config: &[u8]) -> Result<HidPair> {
+/// When no second collection is paired on Windows, attaches a read-only summary of all HID
+/// collections seen for the same USB id (without opening other usage pages or interfaces, and
+/// without recording paths, serial numbers or raw container IDs).
+fn open_sinowealth(api: &HidApi, devices: &[DeviceInfo], device: &DeviceInfo, config: &[u8]) -> Result<SplitOpen> {
     let first = device.open_device(api)?;
     #[cfg(not(windows))]
     {
         let _ = (devices, config);
-        Ok((Box::new(first), None))
+        Ok(SplitOpen { main: Box::new(first), second: None, note: None })
     }
     #[cfg(windows)]
     {
-        let opened = sibling_collections(api, devices, device, first);
+        let container = container_id(&first);
         let mut buf = [0u8; crate::hid_descriptor::MAX_DESCRIPTOR];
-        let roles: Vec<_> = opened
-            .iter()
-            .map(|dev| {
-                dev.get_report_descriptor(&mut buf)
-                    .ok()
-                    .map(|n| peripheral::sinowealth::collection_reports(&buf[..n.min(buf.len())], config))
-                    .unwrap_or_default()
-            })
-            .collect();
+        let mut read_desc =
+            |dev: &hidapi::HidDevice| -> std::result::Result<(peripheral::sinowealth::CollectionReports, String), String> {
+                match dev.get_report_descriptor(&mut buf) {
+                    Ok(n) => {
+                        let slice = &buf[..n.min(buf.len())];
+                        let reports = peripheral::sinowealth::collection_reports(slice, config);
+                        let desc = summarize_descriptor_reports(Ok(slice));
+                        Ok((reports, desc))
+                    }
+                    Err(e) => Err(e.to_string()),
+                }
+            };
+        let first_desc = read_desc(&first);
+        let first_roles = first_desc.as_ref().map(|(r, _)| *r).unwrap_or_default();
+        let first_desc_text =
+            first_desc.as_ref().map(|(_, d)| d.clone()).unwrap_or_else(|e| summarize_descriptor_reports(Err(e)));
+        let mut opened = vec![first];
+        let mut roles = vec![first_roles];
+        let mut diag = Vec::new();
+        for info in devices {
+            if info.vendor_id() != device.vendor_id() || info.product_id() != device.product_id() {
+                continue;
+            }
+            if info.path() == device.path() {
+                diag.push(CollectionDiag {
+                    interface: info.interface_number(),
+                    usage_page: info.usage_page(),
+                    usage: info.usage(),
+                    status: SiblingStatus::Main {
+                        container: container_state(container),
+                        desc: first_desc_text.clone(),
+                    },
+                });
+                continue;
+            }
+            if info.interface_number() != device.interface_number() {
+                diag.push(CollectionDiag {
+                    interface: info.interface_number(),
+                    usage_page: info.usage_page(),
+                    usage: info.usage(),
+                    status: SiblingStatus::OtherInterface,
+                });
+                continue;
+            }
+            if info.usage_page() != device.usage_page() {
+                diag.push(CollectionDiag {
+                    interface: info.interface_number(),
+                    usage_page: info.usage_page(),
+                    usage: info.usage(),
+                    status: SiblingStatus::OtherPage,
+                });
+                continue;
+            }
+            match info.open_device(api) {
+                Ok(dev) => {
+                    let other_container = container_id(&dev);
+                    let match_state = container_match(container, other_container);
+                    let desc = read_desc(&dev);
+                    let desc_text =
+                        desc.as_ref().map(|(_, d)| d.clone()).unwrap_or_else(|e| summarize_descriptor_reports(Err(e)));
+                    if same_container(container, other_container) {
+                        roles.push(desc.as_ref().map(|(r, _)| *r).unwrap_or_default());
+                        opened.push(dev);
+                    }
+                    diag.push(CollectionDiag {
+                        interface: info.interface_number(),
+                        usage_page: info.usage_page(),
+                        usage: info.usage(),
+                        status: SiblingStatus::Candidate {
+                            open: Ok(()),
+                            container: match_state,
+                            desc: Some(desc_text),
+                        },
+                    });
+                }
+                Err(e) => {
+                    diag.push(CollectionDiag {
+                        interface: info.interface_number(),
+                        usage_page: info.usage_page(),
+                        usage: info.usage(),
+                        status: SiblingStatus::Candidate { open: Err(e.to_string()), container: "n/a", desc: None },
+                    });
+                }
+            }
+        }
         let (cmd, cfg) = peripheral::sinowealth::pick_collections(&roles).ok_or(Error::NotConnected)?;
         let (main, second) = take_collection_pair(opened, cmd, cfg);
-        Ok((Box::new(main), second.map(|s| Box::new(s) as Box<dyn peripheral::Hid>)))
+        let note = second.is_none().then(|| format_collection_diag(&diag));
+        Ok(SplitOpen { main: Box::new(main), second: second.map(|s| Box::new(s) as Box<dyn peripheral::Hid>), note })
     }
 }
 
@@ -2582,8 +2773,10 @@ impl Manager {
                 _ => None,
             };
             let result = if let Some(config) = sinowealth_block {
-                open_sinowealth(api, &devices, &device, config)
-                    .and_then(|(dev, short)| PeripheralTask::open(dev, short, model, who, changes))
+                open_sinowealth(api, &devices, &device, config).and_then(|open| {
+                    PeripheralTask::open(open.main, open.second, model, who, changes)
+                        .map(|task| task.with_collections_note(open.note))
+                })
             } else if matches!(model.protocol, Protocol::SinowealthKeyboard) {
                 open_sinowealth_keyboard(api, &devices, &device, peripheral::sinowealth_keyboard::has_lighting_report)
                     .and_then(|dev| PeripheralTask::open(dev, None, model, who, changes))
@@ -3124,6 +3317,70 @@ mod tests {
         assert_eq!(take_collection_pair(vec!["other", "cfg", "cmd"], 2, Some(1)), ("cmd", Some("cfg")));
         assert_eq!(take_collection_pair(vec!["other", "cmd", "cfg"], 1, Some(2)), ("cmd", Some("cfg")));
         assert_eq!(take_collection_pair(vec!["both"], 0, None), ("both", None));
+    }
+
+    #[test]
+    fn split_mouse_collection_diagnostic_summarizes_every_failure_reason() {
+        let cmd_desc = [
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x05, 0x09, 0x00, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08,
+            0x95, 0x05, 0xB1, 0x02, 0xC0,
+        ];
+        assert_eq!(summarize_descriptor_reports(Ok(&cmd_desc)), "id5:f6");
+        assert_eq!(summarize_descriptor_reports(Ok(&[0x05])), "unparsed:1b");
+        assert_eq!(
+            summarize_descriptor_reports(Err("HidD_GetPreparsedData\nfailed")),
+            "err(HidD_GetPreparsedData failed)"
+        );
+
+        assert_eq!(container_state(None), "none");
+        assert_eq!(container_state(Some(0)), "zero");
+        assert_eq!(container_state(Some(42)), "ok");
+        assert_eq!(container_match(Some(42), Some(42)), "same");
+        assert_eq!(container_match(Some(42), Some(99)), "diff");
+        assert_eq!(container_match(Some(42), None), "none");
+        assert_eq!(container_match(Some(42), Some(0)), "zero");
+        assert_eq!(container_match(None, Some(99)), "ok");
+
+        let formatted = format_collection_diag(&[
+            CollectionDiag { interface: 0, usage_page: 0x0001, usage: 0x0002, status: SiblingStatus::OtherInterface },
+            CollectionDiag { interface: 1, usage_page: 0xFF01, usage: 0x0001, status: SiblingStatus::OtherPage },
+            CollectionDiag {
+                interface: 1,
+                usage_page: 0xFF00,
+                usage: 0x0001,
+                status: SiblingStatus::Main {
+                    container: container_state(Some(42)),
+                    desc: summarize_descriptor_reports(Ok(&cmd_desc)),
+                },
+            },
+            CollectionDiag {
+                interface: 1,
+                usage_page: 0xFF00,
+                usage: 0x0001,
+                status: SiblingStatus::Candidate {
+                    open: Ok(()),
+                    container: container_match(Some(42), Some(99)),
+                    desc: Some("id4:f520".into()),
+                },
+            },
+            CollectionDiag {
+                interface: 1,
+                usage_page: 0xFF00,
+                usage: 0x0001,
+                status: SiblingStatus::Candidate {
+                    open: Err("Access is denied.".into()),
+                    container: "n/a",
+                    desc: None,
+                },
+            },
+        ]);
+        assert_eq!(
+            formatted,
+            "if=0 0001/0002 (other-if); if=1 ff01/0001 (other-page); \
+             if=1 ff00/0001 (main, container=ok, desc=id5:f6); \
+             if=1 ff00/0001 (container=diff, desc=id4:f520); \
+             if=1 ff00/0001 (open_err=Access is denied.)"
+        );
     }
 
     /// A Corsair K70 RGB MK.2 (issue #491) and a K55 RGB (#255) list usage page ffc2 on both interfaces: the one that also

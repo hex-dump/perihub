@@ -179,6 +179,25 @@ describe("the plan and the panel, by family", () => {
     expect(changeText(pollPlan)).toBe("the polling rate");
     expect(valueText(pollPlan, 1000)).toBe("1000 Hz");
     expect(whyNot(probe({ peripherals: [{ ...pollingOnly, limits: { ...pollingOnly.limits, polling_hz: [1000] } }] }))).toBe("settings.wizard.save.why.noValue");
+    // A keyboard that can only save its startup effect (e.g. G910 Orion Spectrum in issue #660, save_partial: true)
+    // must test polling rate in RAM only (save: false, persists: null), otherwise cannot_save refuses it.
+    const startupOnly: PeripheralInfo = {
+      ...peripheral,
+      key: "046d:c335",
+      brand: "Logitech",
+      model: "G910 Orion Spectrum",
+      kind: "keyboard",
+      can_save: true,
+      save_partial: true,
+      settings: { dpi_levels: [], polling_hz: 1000, options: { startup: 1 }, leds: [] },
+      limits: { dpi: null, polling_hz: [1000, 500, 250, 125], options: [], leds: [] },
+    };
+    const startupOnlyPlan = planOf(probe({ peripherals: [startupOnly] }));
+    expect([startupOnlyPlan.change, startupOnlyPlan.from, startupOnlyPlan.to, startupOnlyPlan.persists, startupOnlyPlan.undo]).toEqual([
+      { family: "peripheral", key: "046d:c335", setting: "polling", index: 0, save: false, light: "" },
+      1000, 500, null, true,
+    ]);
+    expect(saveTestOffers(probe({ peripherals: [startupOnly] }).candidate.target)).toEqual({ save: true, replug: false, undo: true });
     // An off-step DPI (like 872 DPI with step 50, issue #538) must never propose an invalid target (922) or fail
     // on restore: nextDpi returns null and peripheralPlan falls back to brightness or polling rate.
     expect(nextDpi(872, { min: 100, max: 35000, step: 50, list: [] })).toBeNull();

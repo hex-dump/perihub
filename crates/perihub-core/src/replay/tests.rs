@@ -394,20 +394,13 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// PeriHub read its firmware (0x0003): that read is checked on a simulated keyboard in `peripheral::logitech_g213`'s tests.
 /// The `320f:505b` of issue #341 was recorded before PeriHub tried the capabilities read on a 505b that does not answer
 /// as documented (its key table in the second form, a mode no source names): `peripheral::evision`'s tests play its
-/// answers with no answer to that read. The MageGee MK-AXE (`320f:50c4`) of issue #643 was recorded on the same kind
-/// of firmware before `shared` was enabled on it: `peripheral::evision`'s tests play its answers with no answer to
-/// command `03`. No answer is invented.
+/// answers with no answer to that read. No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
     (
         "evision-505b-341.json",
         "issue #341: needs a test report from a version that tries the capabilities read on a 320f:505b with another \
          firmware; its other answers are checked by `peripheral::evision`'s tests",
-    ),
-    (
-        "evision-magegee-mk-axe-643.json",
-        "issue #643: needs a test report from a version that tries the capabilities read (03) on 320f:50c4; its \
-         recorded answers are checked by `peripheral::evision`'s tests",
     ),
     ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (

@@ -8,18 +8,38 @@
   },
   "family": "peripheral",
   "access": "read-only",
-  "recorded_by": "PeriHub 0.20.0 on windows x86_64",
-  "source": "issue #643, test report of an EVision MageGee MK-AXE 320f:50c4 (test build test/evision-magegee-mk-axe-632, commit 280296b, Windows)",
+  "recorded_by": "PeriHub 0.21.0 on windows x86_64",
+  "source": "issue #643, PeriHub 0.21.0 test report of an EVision MageGee MK-AXE 320f:50c4 on Windows (2027-01-01)",
   "notes": [
-    "An EVision MageGee MK-AXE (320f:50c4), wired 35-key one-handed keyboard with G1 to G6 macro keys, Windows, read only. Recorded in issue #643 (body); comment 2 recorded the same key table and 00 10 04 02 for both header reads.",
-    "The lighting header at 0 reads 00 04 04 02 00 00 00 00 on the first reading and 00 10 04 02 00 00 00 00 on the latest reading (and in comment 2). As layout 1 that is mode 0 (no source names it), brightness 4 then 16 (out of range), speed 4, direction 2, random colour 0, colour #000000. Read as layout 2 instead (profile byte at 0, then the profile's header) the same bytes would be profile 0, mode 4 (Spectrum cycle) then mode 16 (Visor), brightness 4 (100 %), speed 2, direction 0, random colour 0, red 00, green 00 (blue is at offset 08, not read). Which layout it is has not been answered yet: the test build did not try the capabilities read (03).",
-    "The key table at c0 is in the second form no source describes: 29 keys (20 00 <usage>), 87 empty (20 00 00), 3 modifiers (20 <bit> 00: left Ctrl, left Shift, left Alt), 1 Fn (a0 01 01, entry 79), 6 entries d0 a2 01 to d0 a2 06 (entries 43, 37, 31, 73, 60, 36; the reporter notes they may be G1 to G6, not confirmed), and 2 trailing 00 00 00 (entries 126 and 127).",
-    "PeriHub now also tries the read-only capabilities read (03) once on 320f:50c4 when it answers mode 0 or a second-form key table, which this report has no answer for: the replay test leaves this transcript out (NEEDS_CAPTURE), and peripheral::evision's tests play its answers with no answer to command 03."
+    "An EVision MageGee MK-AXE (320f:50c4), wired 35-key one-handed keyboard with G1 to G6 macro keys, Windows, read only. Recorded verbatim from the first PeriHub 0.21.0 report in issue #643 (2027-01-01T12:26:06Z); the second 0.21.0 report (12:27:22Z) is identical except byte 1 of the latest reading (08 instead of 06).",
+    "The capabilities read (03, 7 bytes) answered status 00: aa 55 00 00 06 aa 18 (170 key slots, 0x18 * 0x80 = 3072 bytes macro memory). The profile read (05, 1 byte at 0x0000) answered status 00, data 00 (Profile 1). The profile 1 lighting read (05, 8 bytes at 0x0001) answered status 00: 10 04 02 00 00 00 00 00 (mode 16 Visor, brightness 4 = 100 %, speed 2, direction 0, random colour off, #000000). The tester confirmed the model name and 100 % brightness in both 0.21.0 reports.",
+    "Across the four reports in issue #643, byte 1 at offset 0x0000 changed 04 -> 10 -> 06 -> 08, which matches layout 2 (byte 0 is profile 00, byte 1 is mode, byte 2 is brightness 04 = 100 %, byte 3 is speed 02). PeriHub now reads 320f:50c4 as layout 2 (PROFILED), strictly read-only, because no layout 2 writes are confirmed.",
+    "The earlier layout 1 header and 128-entry second-form key table (20 ...) events recorded by 0.21.0 stay in this transcript for reference (29 keys, 87 empty, 3 modifiers, 1 Fn a0 01 01, 6 entries d0 a2 01 to d0 a2 06, 2 trailing 00 00 00)."
   ],
+  "expect": {
+    "firmware": null,
+    "readable": true,
+    "editable": false,
+    "problem": null,
+    "active_profile": 1,
+    "profiles": 3,
+    "details": [
+      ["Key slots", "170"],
+      ["Macro memory", "3072 bytes"],
+      ["Lighting mode", "Visor (16)"],
+      ["Speed (a number)", "2"],
+      ["Direction (a number)", "0"],
+      ["Random colour", "off"]
+    ],
+    "settings": {
+      "options": { "speed": 2 },
+      "leds": [{ "mode": 16, "brightness": 100, "color": "#000000" }]
+    }
+  },
   "events": [
     {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
     {"op":"write","data":"04 0d 00 05 08","len":64},
-    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 04 04 02","len":64},
+    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 10 04 02","len":64},
     {"op":"write","data":"04 fd 00 05 38 c0","len":64},
     {"op":"read","data":"04 fd 00 05 38 c0 00 00 20 00 00 20 00 00 20 00 06 20 00 00 20 00 00 20 00 00 20 00 00 20 00 2c 20 00 19 20 00 00 20 00 64 20 00 00 20 00 00 20 00 05 20 00 07 20 00 00 20 00 00 20 00 00 20 00"},
     {"op":"write","data":"04 35 01 05 38 f8","len":64},
@@ -34,9 +54,15 @@
     {"op":"read","data":"04 16 01 05 38 d8 01 00 00 00 20 00 00 20 00 00 20 00 00 20 00 10 20 00 09 20 00 00 20 00 00 20 00 00 20 00 00 20 00 00 20 00 0a 20 00 00 20 00 00 20 00 00 20 00 00 20 00 00 20 02 00 20 00 00"},
     {"op":"write","data":"04 47 00 05 30 10 02","len":64},
     {"op":"read","data":"04 47 00 05 30 10 02 00 20 00 00 20 00 00 20 00 00 20 00 00 20 00 1d 20 00 00 20 00 00 20 00 00 20 00 00 20 00 00 20 00 1b 20 00 00 20 00 00 20","len":64},
+    {"op":"write","data":"04 0a 00 03 07","len":64},
+    {"op":"read","data":"04 0a 00 03 07 00 00 00 aa 55 00 00 06 aa 18","len":64},
+    {"op":"write","data":"04 06 00 05 01","len":64},
+    {"op":"read","data":"04 06 00 05 01","len":64},
+    {"op":"write","data":"04 0e 00 05 08 01","len":64},
+    {"op":"read","data":"04 0e 00 05 08 01 00 00 10 04 02","len":64},
     {"op":"mark","text":"latest reading"},
     {"op":"descriptor","data":"06 1c ff 09 92 a1 01 85 04 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 81 00 19 00 29 ff 15 00 26 ff 00 75 08 95 3f 91 00 c0"},
     {"op":"write","data":"04 0d 00 05 08","len":64},
-    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 10 04 02","len":64}
+    {"op":"read","data":"04 0d 00 05 08 00 00 00 00 06 04 02","len":64}
   ]
 }
