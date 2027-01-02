@@ -279,14 +279,16 @@ fn ask(io: &mut Io, request: &[u8]) -> Result<[u8; PACKET]> {
 /// Asks the mouse for its identification as a feature report first (observed on SCIMITAR PRO RGB firmware 3.14 in
 /// issue #601), falling back to an output report on the control interface if the feature report times out or is
 /// refused.
-fn ask_ident_feature_first(io: &mut Io, request: &[u8]) -> Result<[u8; PACKET]> {
+fn ask_ident_feature_first(io: &mut Io, request: &[u8], feature_error: &mut Option<String>) -> Result<[u8; PACKET]> {
     let wanted = packet(request);
     let echoes = |a: &[u8; PACKET]| a[..4] == wanted[..4];
     match io.feature_query(&wanted, FEATURE_WAIT, echoes) {
         Ok(answer) => Ok(answer),
         Err(Error::Timeout) => ask(io, request),
         Err(Error::Hid(why)) => {
-            io.note_line(format!("identification as a feature report: {why}"));
+            let msg = why.to_string();
+            io.note_line(format!("identification as a feature report: {msg}"));
+            *feature_error = Some(msg);
             ask(io, request)
         }
         Err(e) => Err(e),
@@ -351,6 +353,8 @@ pub struct CorsairLegacyMouse {
     params: Params,
     ident: Option<Ident>,
     profile: Option<Profile>,
+    /// The HID error from the last `ident_only` feature-report attempt, surfaced if the fallback also times out.
+    ident_feature_error: Option<String>,
     /// The lighting is in software control: PeriHub switched it there and has not given it back.
     software: bool,
     /// What PeriHub last sent to each zone since the switch (the switch turns every light off).
@@ -360,7 +364,15 @@ pub struct CorsairLegacyMouse {
 
 impl CorsairLegacyMouse {
     pub fn new(params: Params) -> Self {
-        Self { params, ident: None, profile: None, software: false, zones: [Rgb::BLACK; ZONES], sent: Vec::new() }
+        Self {
+            params,
+            ident: None,
+            profile: None,
+            ident_feature_error: None,
+            software: false,
+            zones: [Rgb::BLACK; ZONES],
+            sent: Vec::new(),
+        }
     }
 
     fn note(&mut self, what: &str) {
@@ -408,10 +420,14 @@ impl CorsairLegacyMouse {
 
     /// The identification, and (unless `ident_only`) the DPI of the mouse's own profile.
     fn read_all(&mut self, io: &mut Io) -> Result<Reading> {
-        let ask_ident = if self.params.ident_only { ask_ident_feature_first } else { ask };
+        self.ident_feature_error = None;
+        let ident_only = self.params.ident_only;
+        let ask_ident = |io: &mut Io, feature_error: &mut Option<String>| {
+            if ident_only { ask_ident_feature_first(io, &[GET, IDENT], feature_error) } else { ask(io, &[GET, IDENT]) }
+        };
         // A mouse that answered before is asked again if one answer is missing; one that never did is not.
-        let answer = match ask_ident(io, &[GET, IDENT]) {
-            Err(Error::Timeout) if self.ident.is_some() => ask_ident(io, &[GET, IDENT])?,
+        let answer = match ask_ident(io, &mut self.ident_feature_error) {
+            Err(Error::Timeout) if self.ident.is_some() => ask_ident(io, &mut self.ident_feature_error)?,
             answer => answer?,
         };
         let ident = Ident::parse(&answer);
@@ -566,7 +582,11 @@ impl Driver for CorsairLegacyMouse {
                 } else {
                     "no answer to the identification: this mouse answers on its first interface (0), which PeriHub could not open (on Linux, 70-perihub.rules opens it). If the mouse is plugged in, please send a test report"
                 };
-                Ok(Reading { details: vec![("Status".into(), status.into())], ..Default::default() })
+                let mut details = vec![("Status".into(), status.into())];
+                if let Some(why) = self.ident_feature_error.take() {
+                    details.push(("Feature report error".into(), why));
+                }
+                Ok(Reading { details, ..Default::default() })
             }
             Err(e) => Err(e),
         }
