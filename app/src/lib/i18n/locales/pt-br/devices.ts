@@ -62,6 +62,8 @@ export default {
   "devices.corsair.summaryTested": "O PeriHub o lê; as alterações continuam experimentais.",
   "devices.corsair.taking": "Assumindo o controle da iluminação…",
   "devices.corsair.testedBody": "O PeriHub o lê e não altera nada por conta própria; quaisquer controles de configuração ou iluminação mostrados abaixo continuam experimentais. Se algo não corresponder ao {noun}, envie um relatório de teste.",
+  "devices.corsair.tournamentLighting": "O PeriHub mantém o {noun} em somente leitura enquanto a chave física de torneio está ativada (modo 7). Desative-a e reconecte o dispositivo para testar a iluminação experimental.",
+  "devices.corsair.tournamentMode": "O {noun} informou o modo 7, que no K70 RGB TKL significa que a chave física de torneio está ativada. As configurações ficam somente leitura e alguns dados não podem ser lidos até você desativá-la e reconectar o dispositivo.",
   "devices.corsair.try": "Testar iluminação experimental…",
   "devices.corsair.turnOff": "Desativar",
   "devices.corsair.turnOffTray": "Desativar iluminação experimental",

@@ -240,7 +240,7 @@ pub fn sink_for(info: &PeripheralInfo, session: bool) -> Option<Sink> {
 /// it is known to keep working in software mode. Its way back is hardware mode (or the colour of PeriHub's own
 /// experimental lighting, if that was on).
 pub fn corsair_may_take_part(info: &crate::corsair::device::CorsairInfo) -> bool {
-    info.tested && info.leds > 0
+    info.tested && info.leds > 0 && !info.read_only
 }
 
 /// How the settings name a Corsair device.

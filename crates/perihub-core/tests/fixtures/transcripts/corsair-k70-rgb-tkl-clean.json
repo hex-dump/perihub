@@ -1,0 +1,79 @@
+{
+  "format": "perihub-transcript",
+  "version": 1,
+  "device": {
+    "vendor_id": "1b1c",
+    "product_id": "1b73",
+    "name": "Corsair K70 RGB TKL"
+  },
+  "family": "corsair-bragi",
+  "access": "read-only",
+  "recorded_by": "PeriHub 0.21.0 on windows x86_64",
+  "source": "issue #618: follow-up test report of a Corsair K70 RGB TKL on USB with the physical Tournament Switch OFF (PeriHub 0.21.0 on windows x86_64, 2027-01-02)",
+  "notes": [
+    "Real Corsair K70 RGB TKL (1b1c:1b73, 1024-byte Bragi packets) on USB cable, reported by PeriHub 0.21.0 on Windows with the physical Tournament Switch OFF and no other RGB/monitoring program running.",
+    "All reads succeeded without switching mode: firmware 1.8.25 (01 08 19 LE), mode 1 (hardware), polling rate 2000 Hz (0x05), physical layout 1 (ANSI). No read errors.",
+    "The session write log showed 34 writes (0 refused) ending with 20 s keep-alives, close lighting, and set mode (all 1024 bytes, ok) because experimental lighting had been turned on earlier in that session and turned off before copying the report. Whether the keys changed colour on resource 0x01 was not stated, and the confirmation checkboxes were empty, so the keyboard is not confirmed yet."
+  ],
+  "expect": {
+    "dpi": null,
+    "firmware": "1.8.25",
+    "kind": "keyboard",
+    "layout": {
+      "physical": "ansi",
+      "read": "Corsair property 0x41 = 1",
+      "region": null
+    },
+    "leds": 130,
+    "lighting": null,
+    "mode": 1,
+    "model": "K70 RGB TKL",
+    "polling_hz": 2000,
+    "product_id": 7027,
+    "read_errors": [],
+    "read_only": false,
+    "receiver": null
+  },
+  "events": [
+    {
+      "op": "write",
+      "data": "00 08 02 13",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01 08 19",
+      "len": 1024
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 03",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01",
+      "len": 1024
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 01",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 05",
+      "len": 1024
+    },
+    {
+      "op": "write",
+      "data": "00 08 02 41",
+      "len": 1025
+    },
+    {
+      "op": "read",
+      "data": "00 02 00 01",
+      "len": 1024
+    }
+  ]
+}

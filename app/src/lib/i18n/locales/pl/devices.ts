@@ -62,6 +62,8 @@ export default {
   "devices.corsair.summaryTested": "PeriHub je odczytuje; zmiany pozostają eksperymentalne.",
   "devices.corsair.taking": "Przejmowanie kontroli nad podświetleniem…",
   "devices.corsair.testedBody": "PeriHub odczytuje urządzenie i niczego sam nie zmienia; wszystkie ustawienia i opcje podświetlenia widoczne poniżej pozostają eksperymentalne. Jeśli coś nie zgadza się z Twoim urządzeniem ({noun}), wyślij raport z testu.",
+  "devices.corsair.tournamentLighting": "PeriHub utrzymuje urządzenie ({noun}) w trybie tylko do odczytu, gdy fizyczny przełącznik turniejowy jest włączony (tryb 7). Wyłącz go i podłącz urządzenie ponownie, aby wypróbować eksperymentalne podświetlenie.",
+  "devices.corsair.tournamentMode": "Urządzenie ({noun}) zgłosiło tryb 7, co w K70 RGB TKL oznacza, że fizyczny przełącznik turniejowy jest włączony. Ustawienia pozostają tylko do odczytu, a części danych nie da się odczytać, dopóki go nie wyłączysz i nie podłączysz urządzenia ponownie.",
   "devices.corsair.try": "Wypróbuj eksperymentalne podświetlenie…",
   "devices.corsair.turnOff": "Wyłącz",
   "devices.corsair.turnOffTray": "Wyłącz eksperymentalne podświetlenie",
