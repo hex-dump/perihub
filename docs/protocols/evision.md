@@ -206,14 +206,15 @@ From OpenRGB's detection lists, interface 1 and usage page `ff1c` for each:
   `320f:50f6` (KeebMonkey WK870, added to OpenRGB on 2026-12-06, commit 5e0ac67) and `3299:0012` (the Endorfy Omnis,
   another maker's id; OpenRGB gives it its own key layout, the same controller and reads). PeriHub only reads them.
 
-Not in OpenRGB's lists: `320f:511b`, a Redragon K708 Pro on its cable, and `320f:511c`, its 2.4 GHz dongle. They are
-here because the keyboard itself answered the reads of layout 2 (see "Seen on a keyboard"). PeriHub shows them as
-Redragon K708 Pro, on its cable and through its receiver.
+Not in OpenRGB's lists: `320f:50c4`, a MageGee MK-AXE wired one-handed keypad; `320f:511b`, a Redragon K708 Pro on its
+cable; and `320f:511c`, its 2.4 GHz dongle. They are here because the keyboards themselves answered the reads of layout 2
+(see "Seen on a keyboard"). PeriHub shows them as EVision MageGee MK-AXE and Redragon K708 Pro, on its cable and
+through its receiver.
 
 ## What PeriHub does
 
 - Reads, on every listed id and with no write command in its list (read-only): the lighting header (layout 1 at `00`;
-  on the layout 2 ids (`320f:5041`, `5055`, `50f6`, `511b`, `511c` and `3299:0012`) the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
+  on the layout 2 ids (`320f:5041`, `5055`, `50c4`, `50f6`, `511b`, `511c` and `3299:0012`) the profile in use at `00` and then the profile's header, after the capabilities read `03`, which
   must answer `aa 55`), and on layout 1 the key table, once, for the test report. A header that is out of range
   (mode not in the list, brightness over 5, speed over 5) makes the page read-only with the reason. Where PeriHub
   does not change the speed, it shows it as the number read.
@@ -268,20 +269,24 @@ two it is has not been answered by any keyboard yet: PeriHub now sends, once, th
 OpenRGB's newer controller uses, and when it answers `aa 55` also the profile in use and its header, and lists every
 answer in the test report. Until then these keyboards are only read.
 
-A wired MageGee MK-AXE, `320f:50c4` (35 physical keys including G1 to G6 macro keys), on Windows with the test build of
-issue #632 (`test/evision-magegee-mk-axe-632`, commit `280296b`; issue #643, read only,
-`crates/perihub-core/tests/fixtures/transcripts/evision-magegee-mk-axe-643.json`; comment 2 recorded the same key table
-and the second header). Its lighting header at `00` answered `00 04 04 02 00 00 00 00` on the first reading and
-`00 10 04 02 00 00 00 00` on the latest reading (and both readings in comment 2). Read as layout 1 that is mode **0**
-(no source names it), brightness **4** then **16** (out of range for 0 to 5, so PeriHub turns changes off and displays
-100 %), speed 4, direction 2, random colour 0, colour `#000000`. Read as layout 2 instead (a profile number at `00`,
-then the profile's header) the same bytes would be profile 0, mode `04` (Spectrum cycle) changing to mode `10` (16,
-Visor), brightness 4 (100 %), speed 2, direction 0, random colour 0, red `00`, green `00` (blue is at offset `08`, not
-read). Because the test build did not send the capabilities read (`03`), it is not known yet whether `320f:50c4` uses
-layout 2 or another header format; PeriHub now enables `shared` on it so it stays read-only and tries command `03` once
-when it sees mode 0 or a second-form key table.
+A wired MageGee MK-AXE, `320f:50c4` (35 physical keys including G1 to G6 macro keys), on Windows (issue #643, read only,
+`crates/perihub-core/tests/fixtures/transcripts/evision-magegee-mk-axe-643.json`). Two initial reports with the test
+build of issue #632 (`test/evision-magegee-mk-axe-632`, commit `280296b`, PeriHub 0.20.0) read offset `00` as layout 1
+(`00 04 04 02 00 00 00 00`, then `00 10 04 02 00 00 00 00`), giving mode **0** and brightness **4** then **16**. Two
+follow-up reports on PeriHub 0.21.0 (2027-01-01) ran the one-time capabilities read (`03`) and confirmed layout 2, each
+with status `00`:
 
-Its 128-entry key table at `c0` is in the second form (`20 …`) and identical across both reports in issue #643:
+- capabilities (`03`, 7 bytes): `aa 55 00 00 06 aa 18` (170 key slots, `0x18 * 0x80 = 3072` bytes of macro memory);
+- profile in use (`05`, 1 byte at `00`): `00` (Profile 1);
+- lighting of profile 1 (`05`, 8 bytes at `01`): `10 04 02 00 00 00 00 00` (mode 16 Visor, brightness 4 = 100 %,
+  speed 2, direction 0, random colour off, `#000000`).
+
+Across all four reports, byte 1 at offset `00` changed `04 -> 10 -> 06 -> 08`, matching layout 2 (profile `00`, mode
+`04`/`10`/`06`/`08`, brightness `04` = 100 %, speed `02`). The tester confirmed both the model name and the 100 %
+brightness in both 0.21.0 reports. PeriHub now reads `320f:50c4` as layout 2 (`PROFILED`), strictly read-only, with no
+layout 2 writes enabled.
+
+Its 128-entry key table at `c0` is in the second form (`20 …`) and identical across all four reports in issue #643:
 
 - 29 keys (`20 00 <usage>`): digits `1` to `5`, `9`, `0`; letters `A` to `G`, `M`, `Q` to `T`, `V`, `W`, `X`, `Z`;
   `Esc`, `Tab`, `Caps Lock`, `Space`, ANSI `\` (`31`) and ISO `\` (`64`).
