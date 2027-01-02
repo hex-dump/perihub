@@ -356,6 +356,7 @@ _STRINGS: dict[str, dict[str, Any]] = {
             ),
         },
         "action_download": "Download",
+        "action_download_diagnostics": "Download for diagnostics",
         "action_report": "Report / help test",
         "action_request": "Request support",
         "action_guides": "Guides",
@@ -441,6 +442,7 @@ _STRINGS: dict[str, dict[str, Any]] = {
             ),
         },
         "action_download": "Scarica",
+        "action_download_diagnostics": "Scarica per la diagnosi",
         "action_report": "Invia report / testa",
         "action_request": "Richiedi supporto",
         "action_guides": "Guide",
@@ -515,6 +517,107 @@ _G305_EVIDENCE_HTML: dict[str, str] = {
         '<a href="guides.html#g305">Report dal campo</a>'
     ),
 }
+
+# Curated signed-off Windows session-only test results keyed by exact
+# (model_id, source_issue). Replaces generic unrecorded write/read-back/restore
+# labels on public EN/IT catalog cards without changing driver levels or raw
+# Rust evidence. Never promote #505.
+_CURATED_SESSION_EVIDENCE: dict[tuple[str, int], dict[str, str]] = {
+    ("artery-w669-keyboard-2e3c-c365", 301): {
+        "version": "0.13.0",
+        "kind": "brightness",
+        "original": "100%",
+        "changed": "75%",
+    },
+    ("corsair-scimitar-rgb", 320): {
+        "version": "0.14.0",
+        "kind": "dpi",
+        "original": "800",
+        "changed": "900",
+    },
+    ("evision-rgb-keyboard-320f-5000", 520): {
+        "version": "0.18.1",
+        "kind": "brightness",
+        "original": "100%",
+        "changed": "75%",
+    },
+    ("razer-blackwidow-v4-x", 528): {
+        "version": "0.18.1",
+        "kind": "brightness",
+        "original": "100%",
+        "changed": "99%",
+    },
+    ("razer-deathadder-chroma", 285): {
+        "version": "0.13.0",
+        "kind": "dpi",
+        "original": "1800",
+        "changed": "1850",
+    },
+    ("razer-deathadder-essential-2021", 323): {
+        "version": "0.14.0",
+        "kind": "dpi",
+        "original": "500",
+        "changed": "550",
+    },
+    ("razer-deathadder-v3-pro-wired", 299): {
+        "version": "0.13.0",
+        "kind": "dpi",
+        "original": "1600",
+        "changed": "1650",
+    },
+    ("razer-deathadder-v3-pro-wireless", 327): {
+        "version": "0.14.0",
+        "kind": "dpi",
+        "original": "1600",
+        "changed": "1650",
+    },
+    ("razer-huntsman-v2-tenkeyless", 479): {
+        "version": "0.17.0",
+        "kind": "brightness",
+        "original": "100%",
+        "changed": "99%",
+    },
+    ("razer-tartarus-v2", 436): {
+        "version": "0.17.0",
+        "kind": "brightness",
+        "original": "100%",
+        "changed": "99%",
+    },
+}
+
+
+def _format_curated_session_evidence(entry: dict[str, str], lang_code: str) -> str:
+    version = html.escape(entry["version"])
+    original = html.escape(entry["original"])
+    changed = html.escape(entry["changed"])
+    kind = entry["kind"]
+    if lang_code == "it":
+        if kind == "brightness":
+            return (
+                f"Windows (solo sessione), PeriHub {version}: "
+                f"luminosità cambiata da {original} a {changed}, "
+                f"riletta come {changed}, ripristinata a {original}. "
+                "Nessuna prova dopo la riconnessione."
+            )
+        return (
+            f"Windows (solo sessione), PeriHub {version}: "
+            f"DPI cambiati da {original} a {changed}, "
+            f"riletti come {changed}, ripristinati a {original}. "
+            "Nessuna prova dopo la riconnessione."
+        )
+    if kind == "brightness":
+        return (
+            f"Windows (session-only), PeriHub {version}: "
+            f"brightness changed from {original} to {changed}, "
+            f"read back as {changed}, restored to {original}. "
+            "Persistence after reconnecting was not tested."
+        )
+    return (
+        f"Windows (session-only), PeriHub {version}: "
+        f"DPI changed from {original} to {changed}, "
+        f"read back as {changed}, restored to {original}. "
+        "Persistence after reconnecting was not tested."
+    )
 
 
 class _ModelPageParser(HTMLParser):
@@ -894,6 +997,7 @@ def _format_evidence(
         cb = v.get("confirmed_by")
         if not cb:
             continue
+        issue_num: int | None = None
         if cb.get("maintainer"):
             ref = html.escape(strings["evidence_maintainer"])
         elif cb.get("issue"):
@@ -907,6 +1011,18 @@ def _format_evidence(
                 ref = issue_link
         else:
             ref = ""
+
+        curated = (
+            _CURATED_SESSION_EVIDENCE.get((model_id, issue_num))
+            if issue_num is not None
+            else None
+        )
+        if curated is not None:
+            summary = _format_curated_session_evidence(curated, lang_code)
+            line = f"{ref} — {summary}" if ref else summary
+            if line and line not in items:
+                items.append(line)
+            continue
 
         fe = v.get("feature_evidence") or {}
         checks: list[str] = []
@@ -1125,9 +1241,14 @@ def render(src: pathlib.Path, lang: str) -> str:
             caveat and caveat.get("no_stable_download")
         )
         if not hide_download:
+            download_label = (
+                s["action_download_diagnostics"]
+                if effective_level == "read_only"
+                else s["action_download"]
+            )
             actions.append(
                 f'<a class="cat-action cat-action--download" href="download.html">'
-                f'{html.escape(s["action_download"])}</a>'
+                f'{html.escape(download_label)}</a>'
             )
         report_label = (
             s["action_request"] if effective_level == "recognized" else s["action_report"]
