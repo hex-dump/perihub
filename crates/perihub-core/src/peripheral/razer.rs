@@ -216,6 +216,11 @@ pub fn frame_request(frame: Frame, color: Rgb) -> [u8; REPORT] {
     request(frame.tid, SET_FRAME, size, &args)
 }
 
+/// XOR checksum of a 90-byte Razer report (bytes 2 to 87, stored at byte 88).
+fn checksum(r: &[u8; REPORT]) -> u8 {
+    r[2..88].iter().fold(0, |crc, b| crc ^ b)
+}
+
 /// A request: status, transaction id, remaining packets, protocol, size, class, command, arguments,
 /// then the checksum (XOR of bytes 2 to 87) and a reserved byte.
 pub fn request(tid: u8, command: [u8; 2], size: u8, args: &[u8]) -> [u8; REPORT] {
@@ -225,7 +230,7 @@ pub fn request(tid: u8, command: [u8; 2], size: u8, args: &[u8]) -> [u8; REPORT]
     r[6] = command[0];
     r[7] = command[1];
     r[8..8 + args.len()].copy_from_slice(args);
-    r[88] = r[2..88].iter().fold(0, |crc, b| crc ^ b);
+    r[88] = checksum(&r);
     r
 }
 
@@ -278,7 +283,15 @@ pub fn exchange(io: &mut Io, wait_us: u32, tid: u8, command: [u8; 2], size: u8, 
     let wait = Duration::from_micros(wait_us.max(600) as u64) + Duration::from_millis(2);
     let answer = io.feature_query(&req, wait, |a| a[0] != STATUS_BUSY)?;
     if answer[2..4] != req[2..4] || answer[6..8] != req[6..8] {
-        return Err(Error::Protocol(format!("the answer is not for this request: {}", super::hex(&answer[..8]))));
+        let seen = super::hex(&answer[..8]);
+        // A valid OK answer for another command means another program (e.g. Synapse or RGB software)
+        // slipped a request onto the shared feature-report interface before our read (issue #661).
+        if answer[0] == STATUS_OK && answer[88] == checksum(&answer) && answer[6..8] != req[6..8] {
+            return Err(Error::Protocol(format!(
+                "the answer is not for this request ({seen}): another program (such as Razer Synapse or RGB software) may be using the device"
+            )));
+        }
+        return Err(Error::Protocol(format!("the answer is not for this request: {seen}")));
     }
     match answer[0] {
         STATUS_OK => Ok(answer[8..88].try_into().unwrap()),
@@ -665,8 +678,34 @@ mod tests {
     #[test]
     fn an_answer_for_another_command_is_refused() {
         let state = Arc::new(Mutex::new((800u16, 0x01u8, Vec::new())));
-        let result = start_for_test(Box::new(fake(state, true)), deathadder_v2(), 0x0084, true, temp("echo"));
-        assert!(matches!(result, Err(Error::Protocol(_))));
+        let err = start_for_test(Box::new(fake(state, true)), deathadder_v2(), 0x0084, true, temp("echo")).err();
+        assert!(
+            matches!(err, Some(Error::Protocol(ref msg)) if msg.starts_with("the answer is not for this request: ")),
+            "bad checksum keeps the plain mismatch error: {err:?}"
+        );
+    }
+
+    #[test]
+    fn a_valid_answer_for_another_command_hints_at_other_software() {
+        // Real interleaved 0f:03 custom-frame answer returned during a firmware read in issue #661.
+        let mut frame = [0u8; REPORT];
+        let prefix: [u8; 66] = [
+            0x02, 0x9d, 0x00, 0x00, 0x00, 0x3b, 0x0f, 0x03, 0x00, 0x00, 0x02, 0x00, 0x11, 0x00, 0x00, 0x00, 0x4c, 0x00,
+            0x00, 0x35, 0x00, 0x00, 0x63, 0x00, 0x00, 0x52, 0x00, 0x00, 0x93, 0x00, 0x00, 0x55, 0x00, 0x00, 0x71, 0x00,
+            0x00, 0x7f, 0x00, 0x00, 0x4e, 0x00, 0x00, 0x3e, 0x00, 0x00, 0x53, 0x00, 0x00, 0x62, 0x00, 0x00, 0x7f, 0x00,
+            0x00, 0x4d, 0x00, 0x00, 0x54, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x8a, 0x00,
+        ];
+        frame[..prefix.len()].copy_from_slice(&prefix);
+        frame[88] = 0xbd;
+        assert_eq!(checksum(&frame), 0xbd);
+
+        let hid = FakeHid::new(|_| Vec::new());
+        hid.0.lock().unwrap().on_feature = Some(Box::new(move |_| frame.to_vec()));
+        let err = start_for_test(Box::new(hid), deathadder_v2(), 0x0084, false, temp("interleaved")).err();
+        assert!(
+            matches!(err, Some(Error::Protocol(ref msg)) if msg.contains("02 9d 00 00 00 3b 0f 03") && msg.contains("another program")),
+            "{err:?}"
+        );
     }
 
     #[test]

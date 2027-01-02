@@ -2589,4 +2589,36 @@ mod tests {
         assert_eq!(requests(&state, from), [(0x1F, SET_LED_EFFECT, 3, vec![NOSTORE, MACRO_LED, 1])]);
         let _ = std::fs::remove_dir_all(task.backups());
     }
+
+    #[test]
+    fn blackwidow_v3_tk_interleaved_frame_hints_at_other_software() {
+        // Real 0f:03 custom-frame answer from issue #661 (1532:0a24 on Windows) when another program
+        // wrote a lighting frame between PeriHub's firmware request and read.
+        let mut frame = [0u8; 90];
+        let prefix: [u8; 66] = [
+            0x02, 0x9d, 0x00, 0x00, 0x00, 0x3b, 0x0f, 0x03, 0x00, 0x00, 0x02, 0x00, 0x11, 0x00, 0x00, 0x00, 0x4c, 0x00,
+            0x00, 0x35, 0x00, 0x00, 0x63, 0x00, 0x00, 0x52, 0x00, 0x00, 0x93, 0x00, 0x00, 0x55, 0x00, 0x00, 0x71, 0x00,
+            0x00, 0x7f, 0x00, 0x00, 0x4e, 0x00, 0x00, 0x3e, 0x00, 0x00, 0x53, 0x00, 0x00, 0x62, 0x00, 0x00, 0x7f, 0x00,
+            0x00, 0x4d, 0x00, 0x00, 0x54, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x8a, 0x00,
+        ];
+        frame[..prefix.len()].copy_from_slice(&prefix);
+        frame[88] = 0xbd;
+
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sent_cb = sent.clone();
+        let hid = FakeHid::new(|_| Vec::new());
+        hid.0.lock().unwrap().on_feature = Some(Box::new(move |req: &[u8]| {
+            sent_cb.lock().unwrap().push(req.to_vec());
+            frame.to_vec()
+        }));
+        let model = find(0x1532, 0x0A24).unwrap();
+        let task = start_for_test(Box::new(hid), model, 0x0A24, false, temp("bw-v3-tk-661")).unwrap();
+        let sent = sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!([sent[0][1], sent[0][6], sent[0][7]], [TID_FF, 0x00, 0x81]);
+        let status = task.info.details.iter().find(|(k, _)| k == "Status").map(|(_, v)| v.as_str()).unwrap();
+        assert!(status.contains("02 9d 00 00 00 3b 0f 03"), "{status}");
+        assert!(status.contains("another program"), "{status}");
+        let _ = std::fs::remove_dir_all(task.backups());
+    }
 }
